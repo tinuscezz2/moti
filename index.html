@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="id" data-theme="default"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MOTI Live — Monitoring Operation and Territory</title><script>try{var _t=localStorage.getItem("bcp-theme")||"default"; if(["default","dark","light"].indexOf(_t)>=0) document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script>
+<title>MOTI Live — Monitoring Operation and Territory</title><script>try{var _t=localStorage.getItem("bcp-theme")||"default"; if(["default","dark","light"].indexOf(_t)>=0) document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script><script>try{var _v=localStorage.getItem("bcp-view-mode")||"web"; if(["web","phone","tablet"].indexOf(_v)>=0) document.documentElement.setAttribute("data-view-mode",_v); else document.documentElement.setAttribute("data-view-mode","web");}catch(e){}</script>
 <!-- CHECKPOINT 1 — MOTI Live — versi bersih setelah hapus label SITELIST/MOTI + judul pendek + modal klik-luar + donut GENSET + bar klik detail -->
 <style>
 *{box-sizing:border-box}body{font-family:Inter,system-ui,Arial,sans-serif;margin:0;background:linear-gradient(180deg,#FFF5F5,#F4F6F8);color:#17202a}
@@ -180,6 +180,47 @@ html[data-theme="dark"] #themeFloatPanel .theme-opt.active{background:linear-gra
 html[data-theme="dark"] #themeFloatPanel #themeHint{color:#9AA3B2}
 html[data-theme="light"] #themeFloatPanel{background:#fff;border-color:#E2E8F0}
 @media(max-width:900px){#themeFloat{top:auto;bottom:92px;transform:none;right:12px}#themeFloatBtn{width:48px;height:48px;font-size:22px}}
+/* ===== MODE TAMPILAN MELAYANG — Web / Smartphone / Tablet (kanan, di bawah tombol tema) ===== */
+#viewModeFloat{position:fixed;right:16px;top:calc(50% + 62px);transform:translateY(-50%);z-index:160;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+#viewModeFloatBtn{width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:linear-gradient(135deg,#2563EB,#1E40AF);color:#fff;font-size:24px;line-height:1;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;padding:0;transition:transform .15s ease}
+#viewModeFloatBtn:hover{transform:scale(1.08)}
+#viewModeFloatBtn:active{transform:scale(.96)}
+#viewModePanel{display:none;width:220px;background:#fff;border:1px solid #E5E7EB;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:10px;overflow:hidden}
+#viewModeFloat.open #viewModePanel{display:block}
+#viewModePanel h4{margin:2px 4px 8px;font-size:13px;display:flex;gap:6px;align-items:center}
+#viewModePanel .view-opt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 10px;border-radius:10px;border:1px solid transparent;background:transparent;color:#17202a;cursor:pointer;font:inherit;font-size:13px;font-weight:600}
+#viewModePanel .view-opt:hover{background:#EFF6FF}
+#viewModePanel .view-opt.active{background:linear-gradient(135deg,#2563EB,#1E40AF);color:#fff;border-color:#1E40AF}
+#viewModePanel .view-opt .dot{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:13px;border:1px solid rgba(0,0,0,.12)}
+#viewModePanel .view-opt small{display:block;font-weight:400;font-size:11px;opacity:.75;margin-top:1px}
+#viewModePanel #viewModeHint{font-size:11px;color:#666;line-height:1.5;margin:8px 4px 2px}
+html[data-theme="dark"] #viewModePanel{background:#1E222B;border-color:#2A3040;box-shadow:0 12px 32px rgba(0,0,0,.55)}
+html[data-theme="dark"] #viewModePanel h4{color:#F1F3F6}
+html[data-theme="dark"] #viewModePanel .view-opt{color:#E6E8EC}
+html[data-theme="dark"] #viewModePanel .view-opt:hover{background:#262C3A}
+html[data-theme="dark"] #viewModePanel .view-opt.active{background:linear-gradient(135deg,#2563EB,#1E40AF);color:#fff}
+html[data-theme="dark"] #viewModePanel #viewModeHint{color:#9AA3B2}
+/* --- Layout per mode: header + konten ikut mengecil & ketengah --- */
+html[data-view-mode="tablet"] header{max-width:768px;margin-left:auto;margin-right:auto;border-radius:0 0 14px 14px}
+html[data-view-mode="tablet"] .wrap{max-width:768px;padding-left:12px;padding-right:12px}
+html[data-view-mode="phone"] body{background:#D9DEE6}
+html[data-view-mode="phone"] header{max-width:400px;margin-left:auto;margin-right:auto;border-radius:0 0 18px 18px;padding-left:12px;padding-right:12px}
+html[data-view-mode="phone"] .wrap{max-width:400px;padding:10px}
+html[data-view-mode="phone"] .card{padding:12px}
+html[data-view-mode="phone"] .grid4,html[data-view-mode="phone"] .grid5{grid-template-columns:1fr 1fr}
+/* Smartphone: 4 KPI jadi 1 baris (atas + BCP), filter tetap 2 kolom biar dropdown tidak sesak */
+html[data-view-mode="phone"] #cardKPIWrap .grid4{grid-template-columns:repeat(4,1fr);gap:6px}
+html[data-view-mode="phone"] #cardKPIWrap .kpi{padding:6px 5px}
+html[data-view-mode="phone"] #cardKPIWrap .kpi span{font-size:10px;line-height:1.2}
+html[data-view-mode="phone"] #cardKPIWrap .kpi b{font-size:18px;line-height:1.1}
+html[data-view-mode="phone"] .grid2{grid-template-columns:1fr}
+html[data-view-mode="phone"] #cardKPIWrap{flex-direction:column}
+html[data-view-mode="phone"] #gensetDonutBox{width:100% !important;flex:none !important}
+html[data-view-mode="phone"] header h1{font-size:15px}
+html[data-view-mode="phone"] .float-menu{display:none}
+html[data-view-mode="tablet"] #cardKPIWrap .kpi b{font-size:20px}
+@media(max-width:900px){#viewModeFloat{top:auto;bottom:152px;transform:none;right:12px}#viewModeFloatBtn{width:48px;height:48px;font-size:22px}}
+
 
 /* ===== PIC — TE & MBP ===== */
 .pic-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -288,6 +329,8 @@ html[data-theme="light"] .pic-box{background:#F8FAFC;border-color:#E2E8F0}
 <nav class="float-menu" id="floatMenu"><div class="float-menu-inner"><button type="button" class="float-btn active" id="btnHome" onclick="switchView('home')"><span class="ico">🏠</span><span>HOME</span></button><button type="button" class="float-btn" id="btnMaps" onclick="switchView('maps')"><span class="ico">🗺️</span><span>MAPS</span></button><button type="button" class="float-btn" id="btnRank" onclick="switchView('rank')"><span class="ico">🏆</span><span>RANK<br>TEAM</span></button><button type="button" class="float-btn" id="btnPower" onclick="switchView('power')"><span class="ico">⚡</span><span>POWER<br>CALC</span></button><button type="button" class="float-btn" id="btnAi" onclick="switchView('ai')"><span class="ico">🤖</span><span>AI<br>SUGGEST</span></button><button type="button" class="float-btn" id="btnReport" onclick="downloadReportPPT()" title="Download Report Summary — 1 lembar PPT"><span class="ico">📊</span><span>REPORT<br>SUMMARY</span></button></div><button type="button" class="float-menu-tab" id="floatMenuTab" onclick="toggleFloatMenu(event)" title="Buka / tutup menu"><span>›</span></button></nav>
 <!-- Floating Tema — lingkaran di kanan, klik baru muncul Default / Dark / Light -->
 <div id="themeFloat"><div id="themeFloatPanel"><h4>🎨 Tema Tampilan</h4><button type="button" class="theme-opt" data-theme-btn="default" onclick="setTheme('default');closeThemeFloat()"><span class="dot">🎨</span><span>Default<small>Tampilan seperti saat ini</small></span></button><button type="button" class="theme-opt" data-theme-btn="dark" onclick="setTheme('dark');closeThemeFloat()"><span class="dot">🌙</span><span>Dark Mode<small>Gelap, enak buat malam</small></span></button><button type="button" class="theme-opt" data-theme-btn="light" onclick="setTheme('light');closeThemeFloat()"><span class="dot">☀️</span><span>Light Mode<small>Bersih &amp; terang</small></span></button><div id="themeHint">Default = tampilan seperti saat ini.</div></div><button type="button" id="themeFloatBtn" onclick="toggleThemeFloat(event)">🎨</button></div>
+<!-- Floating Mode Tampilan — lingkaran di kanan bawah tombol tema, klik baru muncul Web / Smartphone / Tablet -->
+<div id="viewModeFloat"><div id="viewModePanel"><h4>📱 Mode Tampilan</h4><button type="button" class="view-opt" data-view-btn="web" onclick="setViewMode('web');closeViewModeFloat()"><span class="dot">🖥️</span><span>Web<small>Lebar penuh (1280px)</small></span></button><button type="button" class="view-opt" data-view-btn="phone" onclick="setViewMode('phone');closeViewModeFloat()"><span class="dot">📱</span><span>Smartphone<small>Sempit (400px) — kayak di HP</small></span></button><button type="button" class="view-opt" data-view-btn="tablet" onclick="setViewMode('tablet');closeViewModeFloat()"><span class="dot">💻</span><span>Tablet<small>Sedang (768px) — kayak di tablet</small></span></button><div id="viewModeHint">Web = tampilan seperti saat ini.</div></div><button type="button" id="viewModeFloatBtn" onclick="toggleViewModeFloat(event)" title="Ganti mode: Web / Smartphone / Tablet">🖥️</button></div>
 <div id="antiCopyToast">Klik kanan dinonaktifkan</div>
 <div class="wrap" id="viewHome">
 <div id="banner" class="banner warn" style="display:none">Memuat data live…</div>
@@ -2134,7 +2177,12 @@ function exportXLSX(){
   let zip=_buildZip([{name:"[Content_Types].xml",data:contentTypes},{name:"_rels/.rels",data:rels},{name:"xl/workbook.xml",data:wb},{name:"xl/_rels/workbook.xml.rels",data:wbRels},{name:"xl/worksheets/sheet1.xml",data:sheet},{name:"xl/sharedStrings.xml",data:sstXml},{name:"xl/styles.xml",data:styles},{name:"docProps/core.xml",data:core},{name:"docProps/app.xml",data:app}]);
   let a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([zip],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})); a.download=exportFileName("xlsx"); a.click();
 }
-function setTheme(t){ if(!["default","dark","light"].includes(t)) t="default"; document.documentElement.setAttribute("data-theme",t); try{ localStorage.setItem("bcp-theme",t); }catch(e){} document.querySelectorAll("[data-theme-btn]").forEach(b=>b.classList.toggle("active",b.getAttribute("data-theme-btn")===t)); let fb=document.getElementById("themeFloatBtn"); if(fb) fb.textContent = t==="dark" ? "🌙" : t==="light" ? "☀️" : "🎨"; let h=document.getElementById("themeHint"); if(h) h.textContent = t==="dark" ? "Dark Mode aktif — enak buat malam / mata lelah." : t==="light" ? "Light Mode aktif — bersih & terang." : "Default = tampilan seperti saat ini."; } function toggleThemeFloat(e){ if(e) e.stopPropagation(); let f=document.getElementById("themeFloat"); if(f) f.classList.toggle("open"); } function closeThemeFloat(){ let f=document.getElementById("themeFloat"); if(f) f.classList.remove("open"); }
+function setTheme(t){ if(!["default","dark","light"].includes(t)) t="default"; document.documentElement.setAttribute("data-theme",t); try{ localStorage.setItem("bcp-theme",t); }catch(e){} document.querySelectorAll("[data-theme-btn]").forEach(b=>b.classList.toggle("active",b.getAttribute("data-theme-btn")===t)); let fb=document.getElementById("themeFloatBtn"); if(fb) fb.textContent = t==="dark" ? "🌙" : t==="light" ? "☀️" : "🎨"; let h=document.getElementById("themeHint"); if(h) h.textContent = t==="dark" ? "Dark Mode aktif — enak buat malam / mata lelah." : t==="light" ? "Light Mode aktif — bersih & terang." : "Default = tampilan seperti saat ini."; } function toggleThemeFloat(e){ if(e) e.stopPropagation(); closeViewModeFloat(); let f=document.getElementById("themeFloat"); if(f) f.classList.toggle("open"); } function closeThemeFloat(){ let f=document.getElementById("themeFloat"); if(f) f.classList.remove("open"); }
 function initTheme(){ let saved="default"; try{ saved=localStorage.getItem("bcp-theme")||"default"; }catch(e){} setTheme(saved); }
-document.addEventListener("DOMContentLoaded",()=>{ initTheme();["modeSelect"].forEach(i=>document.getElementById(i).addEventListener("change",render));qSearch.addEventListener("input",render);document.addEventListener("click",(e)=>{document.querySelectorAll(".mdrop.open").forEach(d=>d.classList.remove("open")); if(!e.target.closest(".float-menu")){ let fm=document.getElementById("floatMenu"); if(fm) fm.classList.remove("open"); } if(!e.target.closest("#themeFloat")){ closeThemeFloat(); }});loadLive();calcPower();initAntiCopy();});
+function setViewMode(m){ if(!["web","phone","tablet"].includes(m)) m="web"; document.documentElement.setAttribute("data-view-mode",m); try{ localStorage.setItem("bcp-view-mode",m); }catch(e){} document.querySelectorAll("[data-view-btn]").forEach(b=>b.classList.toggle("active",b.getAttribute("data-view-btn")===m)); let fb=document.getElementById("viewModeFloatBtn"); if(fb) fb.textContent = m==="phone" ? "📱" : m==="tablet" ? "💻" : "🖥️"; let h=document.getElementById("viewModeHint"); if(h) h.textContent = m==="phone" ? "Smartphone aktif — lebar 400px, kayak di HP." : m==="tablet" ? "Tablet aktif — lebar 768px, kayak di tablet." : "Web = tampilan seperti saat ini."; }
+function toggleViewModeFloat(e){ if(e) e.stopPropagation(); closeThemeFloat(); let f=document.getElementById("viewModeFloat"); if(f) f.classList.toggle("open"); }
+function closeViewModeFloat(){ let f=document.getElementById("viewModeFloat"); if(f) f.classList.remove("open"); }
+function initViewMode(){ let saved="web"; try{ saved=localStorage.getItem("bcp-view-mode")||"web"; }catch(e){} setViewMode(saved); }
+
+document.addEventListener("DOMContentLoaded",()=>{ initTheme(); initViewMode(); document.addEventListener("click",()=>{ closeViewModeFloat(); });["modeSelect"].forEach(i=>document.getElementById(i).addEventListener("change",render));qSearch.addEventListener("input",render);document.addEventListener("click",(e)=>{document.querySelectorAll(".mdrop.open").forEach(d=>d.classList.remove("open")); if(!e.target.closest(".float-menu")){ let fm=document.getElementById("floatMenu"); if(fm) fm.classList.remove("open"); } if(!e.target.closest("#themeFloat")){ closeThemeFloat(); }});loadLive();calcPower();initAntiCopy();});
 </script></body></html>
