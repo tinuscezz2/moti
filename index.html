@@ -649,12 +649,15 @@ function rankDailySeries(){
       return true;
     });
   }
+  // Duplikat Site ID di hari yang sama dihitung 1x — pakai Set per tanggal
   let byDate=new Map(); let noDate=0;
-  rows.forEach(row=>{
+  rows.forEach((row,idx)=>{
     let dt=parseMotiTimestamp(motiTimestampOf(row.raw||{}));
     if(!dt){ noDate++; return; }
     let key=dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")+"-"+String(dt.getDate()).padStart(2,"0");
-    byDate.set(key,(byDate.get(key)||0)+1);
+    let sid=String(row.id||"").trim().toUpperCase() || "__NOID_"+idx;
+    if(!byDate.has(key)) byDate.set(key,new Set());
+    byDate.get(key).add(sid);
   });
   let r=rankTsRange();
   let start=null, end=null;
@@ -681,7 +684,7 @@ function rankDailySeries(){
     let guard=0;
     while(cur.getTime()<=endDay.getTime()&&guard<366){
       let key=cur.getFullYear()+"-"+String(cur.getMonth()+1).padStart(2,"0")+"-"+String(cur.getDate()).padStart(2,"0");
-      points.push({key:key,label:cur.toLocaleDateString("id-ID",{day:"numeric",month:"short"}),full:cur.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}),count:byDate.get(key)||0});
+      points.push({key:key,label:cur.toLocaleDateString("id-ID",{day:"numeric",month:"short"}),full:cur.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}),count:byDate.get(key)?byDate.get(key).size:0});
       cur.setDate(cur.getDate()+1); guard++;
     }
   }
@@ -726,11 +729,21 @@ function showRankDailyDetail(dateKey){
     }
     list.push({row:row,dt:dt,names:names});
   });
+  // Duplikat Site ID di hari yang sama tampil 1x — ambil baris pertama per Site ID
+  {
+    let seen=new Set(); let uniq=[];
+    list.forEach(it=>{
+      let sid=String(it.row.id||"").trim().toUpperCase();
+      if(sid){ if(seen.has(sid)) return; seen.add(sid); }
+      uniq.push(it);
+    });
+    list=uniq;
+  }
   let dParts=dateKey.split("-");
   let fullDate=""; try{ fullDate=new Date(+dParts[0],+dParts[1]-1,+dParts[2]).toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}); }catch(e){ fullDate=dateKey; }
   let byId=new Map(); try{ enriched().forEach(d=>byId.set(String(d.id).trim(),d)); }catch(e){}
   let esc=v=>String(v==null?"":v).replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-  title.textContent="Detail — "+fullDate+" • "+list.length+" input";
+  title.textContent="Detail — "+fullDate+" • "+list.length+" site";
   if(!list.length){
     body.innerHTML="<p class='small'>Tidak ada site yang teraudit pada tanggal ini.</p>";
   } else {
@@ -777,8 +790,8 @@ function renderRankDailyChart(){
       +"<text x='"+(PL-6)+"' y='"+(yy+3).toFixed(1)+"' text-anchor='end' font-size='11' fill='#64748B'>"+v+"</text>";
   }
   let dots=s.points.map((p,i)=>{
-    let label=(s.points.length<=16||p.count===peak.count)?"<text class='rank-daily-count' onclick=\"showRankDailyDetail('"+p.key+"')\" x='"+x(i).toFixed(1)+"' y='"+(y(p.count)-8).toFixed(1)+"' text-anchor='middle' font-size='11' font-weight='700' fill='#7A0018'><title>"+p.full+" — "+p.count+" input. Klik untuk lihat list.</title>"+p.count+"</text>":"";
-    return "<circle onclick=\"showRankDailyDetail('"+p.key+"')\" cx='"+x(i).toFixed(1)+"' cy='"+y(p.count).toFixed(1)+"' r='4' fill='#E30613' stroke='#fff' stroke-width='1.5'><title>"+p.full+" — "+p.count+" input. Klik untuk lihat list.</title></circle>"+label;
+    let label=(s.points.length<=16||p.count===peak.count)?"<text class='rank-daily-count' onclick=\"showRankDailyDetail('"+p.key+"')\" x='"+x(i).toFixed(1)+"' y='"+(y(p.count)-8).toFixed(1)+"' text-anchor='middle' font-size='11' font-weight='700' fill='#7A0018'><title>"+p.full+" — "+p.count+" site. Klik untuk lihat list.</title>"+p.count+"</text>":"";
+    return "<circle onclick=\"showRankDailyDetail('"+p.key+"')\" cx='"+x(i).toFixed(1)+"' cy='"+y(p.count).toFixed(1)+"' r='4' fill='#E30613' stroke='#fff' stroke-width='1.5'><title>"+p.full+" — "+p.count+" site. Klik untuk lihat list.</title></circle>"+label;
   }).join("");
   chartEl.innerHTML="<svg viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Line chart Trend Daily Audit'><defs><linearGradient id='rankDailyFill' x1='0' y1='0' x2='0' y2='1'><stop offset='0%' stop-color='#E30613' stop-opacity='0.22'/><stop offset='100%' stop-color='#E30613' stop-opacity='0'/></linearGradient></defs>"+grid+"<polygon points='"+area+"' fill='url(#rankDailyFill)'/><polyline points='"+pts+"' fill='none' stroke='#E30613' stroke-width='2.5' stroke-linejoin='round' stroke-linecap='round'/>"+dots+xLabels+"</svg><p class='small' style='margin:6px 0 0;color:#64748B'>Klik titik / angka di grafik untuk lihat list yang teraudit pada hari itu.</p>";
 }
