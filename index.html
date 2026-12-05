@@ -1584,145 +1584,21 @@ function pptEsc(t){ return String(t==null?"":t).replace(/&/g,"&amp;").replace(/<
 let _pptCrcTable=null;
 function pptCrc32(u8){ if(!_pptCrcTable){ _pptCrcTable=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++){ c = (c&1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1); } _pptCrcTable[n]=c>>>0; } } let crc=0xFFFFFFFF; for(let i=0;i<u8.length;i++){ crc=_pptCrcTable[(crc ^ u8[i]) & 0xFF] ^ (crc>>>8); } return (crc ^ 0xFFFFFFFF)>>>0; }
 function pptZip(files){ let enc=new TextEncoder(); let parts=[]; let central=[]; let offset=0; let dosTime=0, dosDate=0x5A00; files.forEach(f=>{ let nameU8=enc.encode(f.name); let data=(typeof f.data==="string") ? enc.encode(f.data) : f.data; let crc=pptCrc32(data); let lh=new DataView(new ArrayBuffer(30)); lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(8,0,true); lh.setUint16(10,dosTime,true); lh.setUint16(12,dosDate,true); lh.setUint32(14,crc,true); lh.setUint32(18,data.length,true); lh.setUint32(22,data.length,true); lh.setUint16(26,nameU8.length,true); lh.setUint16(28,0,true); let lhBytes=new Uint8Array(lh.buffer); parts.push(lhBytes, nameU8, data); let cd=new DataView(new ArrayBuffer(46)); cd.setUint32(0,0x02014b50,true); cd.setUint16(4,20,true); cd.setUint16(6,20,true); cd.setUint16(8,0x0800,true); cd.setUint16(10,0,true); cd.setUint16(12,dosTime,true); cd.setUint16(14,dosDate,true); cd.setUint32(16,crc,true); cd.setUint32(20,data.length,true); cd.setUint32(24,data.length,true); cd.setUint16(28,nameU8.length,true); cd.setUint16(30,0,true); cd.setUint16(32,0,true); cd.setUint16(34,0,true); cd.setUint16(36,0,true); cd.setUint32(38,0,true); cd.setUint32(42,offset,true); central.push(cd.buffer, nameU8.buffer); let localLen=30+nameU8.length+data.length; offset+=localLen; }); let centralStart=offset; let centralBytes=[]; central.forEach(b=>{ let u=b instanceof ArrayBuffer ? new Uint8Array(b) : b; centralBytes.push(u); offset+=u.length; }); let centralSize=offset-centralStart; let end=new DataView(new ArrayBuffer(22)); end.setUint32(0,0x06054b50,true); end.setUint16(4,0,true); end.setUint16(6,0,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true); end.setUint32(12,centralSize,true); end.setUint32(16,centralStart,true); end.setUint16(20,0,true); let allParts=[...parts, ...centralBytes, new Uint8Array(end.buffer)]; let total=0; allParts.forEach(p=>total+=p.length); let out=new Uint8Array(total); let pos=0; allParts.forEach(p=>{ out.set(p,pos); pos+=p.length; }); return out; }
-function pptShape(id,x,y,cx,cy,fill,lines,border,geom){ let paras=lines.map(L=>{ let t=L[0], sz=L[1]||12, b=L[2]?1:0, col=L[3]||"333333", alg=L[4]||"l", bef=L[5]||0, aft=L[6]||0; return '<a:p><a:pPr algn="'+alg+'" spcBef="'+bef+'" spcAft="'+aft+'"><a:lnSpc><a:spcPct val="115000"/></a:lnSpc></a:pPr><a:r><a:rPr lang="en-US" sz="'+(sz*100)+'" b="'+b+'"><a:solidFill><a:srgbClr val="'+col+'"/></a:solidFill></a:rPr><a:t>'+pptEsc(t)+'</a:t></a:r></a:p>'; }).join(""); let ln = border ? '<a:ln w="9525"><a:solidFill><a:srgbClr val="'+border+'"/></a:solidFill></a:ln>' : '<a:ln><a:noFill/></a:ln>'; let prst = (geom==="round") ? '<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 8000"/></a:avLst></a:prstGeom>' : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'; return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="Shape '+id+'"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'+prst+'<a:solidFill><a:srgbClr val="'+fill+'"/></a:solidFill>'+ln+'</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="114300" tIns="68580" rIns="114300" bIns="68580"><a:normAutofit fontScale="100000" lnSpcReduction="20000"/></a:bodyPr><a:lstStyle/>'+paras+'</p:txBody></p:sp>'; }
-function downloadReportPPT(){ try{
- let list=[]; try{ list=filtered(); }catch(e){ list=[]; } if(!list.length){ try{ list=enriched(); }catch(e){ list=[]; } }
- let total=list.length; let audit=list.filter(d=>d.audit).length; let belum=total-audit; let pct=total?((audit/total*100).toFixed(1)+"%"):"-";
- let bcpYa=list.filter(d=>d.bcp==="Ya").length; let bcpTidak=list.filter(d=>d.bcp==="Tidak").length; let bcpBelum=list.filter(d=>d.bcp==="Belum Diisi").length;
- let bcpYaAudit=list.filter(d=>d.bcp==="Ya"&&d.audit).length; let bcpNoBackup=list.filter(d=>d.bcp==="Ya"&&d.audit&&(d.b1==="Belum Ada Data BBT"||d.b1==="Tidak Ada Backup Time")).length; let bcpPct=bcpYa?((bcpYaAudit/bcpYa*100).toFixed(1)+"%"):"-";
- let bcpYaBelumAudit=bcpYa-bcpYaAudit;
- let b1Counts={}; try{ b1Counts=counts(list,"b1"); }catch(e){ b1Counts={"Tidak Ada Backup Time":0,"Backup Time 1-2 Jam":0,"Backup Time 3-4 Jam":0,"Backup Time diatas 4 Jam":0,"Belum Ada Data BBT":0}; }
- let b2Counts={}; try{ b2Counts=counts(list,"b2"); }catch(e){ b2Counts={"Tidak Ada Backup Time":0,"Backup Time 1-2 Jam":0,"Backup Time 3-4 Jam":0,"Backup Time diatas 4 Jam":0,"Belum Ada Data BBT":0}; }
- let b1Audit=0; Object.keys(b1Counts).forEach(k=>{ b1Audit+=b1Counts[k]||0; });
- let b1TidakAda=b1Counts["Tidak Ada Backup Time"]||0; let b1_12=b1Counts["Backup Time 1-2 Jam"]||0; let b1_34=b1Counts["Backup Time 3-4 Jam"]||0; let b1_4p=b1Counts["Backup Time diatas 4 Jam"]||0; let b1BelumData=b1Counts["Belum Ada Data BBT"]||0;
- let b2TidakAda=b2Counts["Tidak Ada Backup Time"]||0; let b2_12=b2Counts["Backup Time 1-2 Jam"]||0; let b2_34=b2Counts["Backup Time 3-4 Jam"]||0; let b2_4p=b2Counts["Backup Time diatas 4 Jam"]||0; let b2BelumData=b2Counts["Belum Ada Data BBT"]||0;
- let base=[]; try{ base=GENSET_CURRENT_BASE||GENSET||[]; }catch(e){ base=[]; }
- let gSt=d=>{ try{ if(d.weekly && GENSET_LATEST_WEEK!=null && d.weekly[GENSET_LATEST_WEEK]!=null) return d.weekly[GENSET_LATEST_WEEK]; }catch(e){} return d.status||"-"; };
- let gTotal=base.length; let gAuto=base.filter(d=>gSt(d)==="Auto").length; let gMan=base.filter(d=>gSt(d)==="Manual").length; let gBrk=base.filter(d=>gSt(d)==="Broken").length; let gHard=base.filter(d=>gSt(d)==="Hard Broken").length; let gWeek=""; try{ gWeek=GENSET_LATEST_LABEL||"-"; }catch(e){ gWeek="-"; }
- let gSehat=gAuto+gMan; let gRusak=gBrk+gHard;
- let now=new Date(); let tgl=now.toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}); let jam=now.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"});
- let fParts=[]; try{ if(auditFilter) fParts.push("Status: "+(auditFilter==="audit"?"Teraudit":"Belum Audit")); if(selCls&&selCls.size) fParts.push("Class: "+[...selCls].join(", ")); if(selKab&&selKab.size) fParts.push("Kab: "+[...selKab].join(", ")); if(selBCP&&selBCP.size) fParts.push("BCP: "+[...selBCP].join(", ")); if(selGenset&&selGenset.size) fParts.push("Genset: "+[...selGenset].join(", ")); if(selB1&&selB1.size) fParts.push("BBT1: "+[...selB1].join(", ")); if(selB2&&selB2.size) fParts.push("BBT2: "+[...selB2].join(", ")); if(selTE&&selTE.size) fParts.push("TE: "+[...selTE].join(", ")); if(selMBP&&selMBP.size) fParts.push("MBP: "+[...selMBP].join(", ")); let qEl=document.getElementById("qSearch"); if(qEl&&qEl.value) fParts.push('Cari: "'+qEl.value+'"'); }catch(e){}
- let filterTxt=fParts.length?fParts.join("  •  "):"Semua (tanpa filter)"; if(filterTxt.length>150) filterTxt=filterTxt.slice(0,147)+"...";
- let kabMap={}; list.forEach(d=>{ if(!kabMap[d.kab]) kabMap[d.kab]={total:0,noBackup:0}; kabMap[d.kab].total++; if(d.bcp==="Ya"&&d.audit&&(d.b1==="Belum Ada Data BBT"||d.b1==="Tidak Ada Backup Time")) kabMap[d.kab].noBackup++; });
- let kabTop=Object.entries(kabMap).sort((a,b)=>b[1].total-a[1].total)[0];
- // ===== BULK POWER CALC + BCL — rumus sama persis POWER CALC (ZTE B6-B77), target 4 jam =====
- let powerList=[]; let powerHitung=0; let upList=[]; let rcList=[]; let bclList=[];
- list.filter(d=>d.audit).forEach(d=>{
-   try{
-     let M=(typeof RAW!=="undefined"&&RAW.MOTI)?(RAW.MOTI[d.id]||{}):{}; let S=(typeof RAW!=="undefined"&&RAW.SITELIST)?(RAW.SITELIST[d.id]||{}):{};
-     let load=pcRawFirst(M,"Rect1 Load Current"); if(load==null) load=pcRawFirst(M,"Rect2 Load Current"); if(load==null) load=0;
-     if(!(load>0)) return;
-     let llvdLoad=pcRawFirst(M,"Rect1 LLVD Load"); if(llvdLoad==null) llvdLoad=0;
-     let ok1=pcRawFirst(M,"Rect1 Modul OK")||0, nok1=pcRawFirst(M,"Rect1 Modul NOK")||0; let modul=ok1+nok1;
-     if(modul===0){ let ok2=pcRawFirst(M,"Rect2 Modul OK")||0, nok2=pcRawFirst(M,"Rect2 Modul NOK")||0; modul=ok2+nok2; }
-     let dayaModul=pcParseModulW(pcRaw(M,"Rect1 Tipe"))||pcParseModulW(pcRaw(M,"Rect2 Tipe"))||3000;
-     let plnRaw=pcRaw(S,"Daya PLN"); let pln=pcParseNum(plnRaw); if(pln==null) pln=pcRawFirst(M,"Daya MainPower"); if(pln==null) pln=0; if(/kVA/i.test(String(plnRaw))&&pln<1000) pln=pln*1000;
-     if(!(pln>0)||!(modul>0)) return;
-     let voltLow=pcRawFirst(M,"Tegangan Phasa"); if(voltLow==null) voltLow=pcRawFirst(M,"Tegangan R-S-T terhadap N"); if(voltLow==null||voltLow<100||voltLow>300) voltLow=185;
-     let floatV=pcRawFirst(M,"Rect1 Bus Voltage"); if(floatV==null||floatV<40||floatV>60) floatV=53.5;
-     let eff=pcRawFirst(M,"Efisiensi"); if(eff==null||eff<=0||eff>100) eff=94;
-     let pf=pcRawFirst(M,"Power Factor"); if(pf==null||pf<=0||pf>1) pf=0.9;
-     let bank=pcRawFirst(M,"Rect1 Battery OK"); if(bank==null) bank=0;
-     let llvdSet=pcRawFirst(M,"Rect1 LVD Non Prio"); if(llvdSet==null) llvdSet=46;
-     let blvdSet=pcRawFirst(M,"Rect1 LVD Prio"); if(blvdSet==null) blvdSet=46;
-     let target=4, ah=100, sohF=0.95, effF=eff/100;
-     let loadBlvd=Math.max(0,load-llvdLoad); let totalAh=bank*ah;
-     let derating=voltLow>=180?1:Math.max(0.4,(voltLow-100)/80);
-     let dod=Math.min(0.90,Math.max(0.50,0.72+(46-blvdSet)*0.05));
-     let butuhAh=(sohF*dod>0)?(llvdSet<=blvdSet?(target*load)/(sohF*dod):((target*0.82*load)+(target*0.18*loadBlvd))/(sohF*dod)):0;
-     let chargeIdeal=Math.max(totalAh,butuhAh)*0.16;
-     let modulButuh=(dayaModul*derating>0)?pcCeil(((load+chargeIdeal)*floatV)/(dayaModul*derating)+1):0;
-     let modulKurang=Math.max(0,modulButuh-modul);
-     let vaButuh=(effF>0&&pf>0&&voltLow>0)?(((load+chargeIdeal)*floatV)/(effF*pf))*(220/voltLow):0;
-     let tarif=vaButuh<=10600?"10.600 VA":vaButuh<=13200?"13.200 VA":vaButuh<=16500?"16.500 VA":vaButuh<=23000?"23.000 VA":vaButuh<=33000?"33.000 VA":"41.500 VA";
-     let dayaAktifAktual=(pln*voltLow*pf)/220; let maxDcPln=floatV?(dayaAktifAktual*effF)/floatV:0; let sisaAvg=maxDcPln-load;
-     let coeffA=totalAh>0?Math.min(0.15,Math.max(0.03,Math.round((sisaAvg/totalAh)*100)/100)):0;
-     let needUp=vaButuh>pln; let needRc=modulKurang>0; let needBcl=totalAh>0&&coeffA<0.15;
-     let rec={id:d.id,name:d.name,kab:d.kab,load:load,modul:modul,modulButuh:modulButuh,modulKurang:modulKurang,pln:pln,vaButuh:vaButuh,vaGap:vaButuh-pln,tarif:tarif,voltLow:voltLow,needUp:needUp,needRc:needRc,needBcl:needBcl,coeffA:coeffA,sisaAvg:sisaAvg};
-     powerList.push(rec); powerHitung++;
-     if(needUp) upList.push(rec); if(needRc) rcList.push(rec); if(needBcl) bclList.push(rec);
-   }catch(e){}
- });
- let upCount=upList.length, rcCount=rcList.length, bclCount=bclList.length;
- let bothCount=powerList.filter(r=>r.needUp&&r.needRc).length;
- let powerNeedCount=powerList.filter(r=>r.needUp||r.needRc||r.needBcl).length;
- let totalModulKurang=rcList.reduce((a,r)=>a+r.modulKurang,0);
- let totalVaGap=upList.reduce((a,r)=>a+Math.max(0,r.vaGap),0);
- let tarifMap={}; upList.forEach(r=>{ tarifMap[r.tarif]=(tarifMap[r.tarif]||0)+1; });
- let tarifTxt=Object.entries(tarifMap).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>e[0]+" ("+e[1]+")").join("  •  ")||"-";
- let topUp=[...upList].sort((a,b)=>b.vaGap-a.vaGap).slice(0,3);
- let topRc=[...rcList].sort((a,b)=>b.modulKurang-a.modulKurang||b.vaGap-a.vaGap).slice(0,3);
- let powerPct=powerHitung?((powerNeedCount/powerHitung*100).toFixed(0)+"%"):"-";
- // ===== DONOR / RELOKASI BATERAI — sama seperti AI SUGGEST (Ah sama, donor tetap >= 4 jam) =====
- let donorPairs=[]; let donorDonors=0; let donorRecipients=0;
- try{
-   if(typeof aiSitePower==="function"){
-     let withPower=list.filter(d=>d.audit).map(d=>({d:d,p:aiSitePower(d)})).filter(x=>x.p);
-     let donors=withPower.filter(x=>{ try{ return aiMaxDonatable(x.p)>=1; }catch(e){ return false; } });
-     let recipients=withPower.filter(x=>x.p.backupMin<240).sort((a,b)=>{ let sa=0,sb=0; try{ sa=(aiBackupScore(b.d)||0)+aiClassWeight(b.d.cls); }catch(e){} try{ sb=(aiBackupScore(a.d)||0)+aiClassWeight(a.d.cls); }catch(e){} return sa-sb; });
-     donorDonors=donors.length; donorRecipients=recipients.length;
-     let used=new Set();
-     for(let rec of recipients){
-       if(donorPairs.length>=3) break;
-       let best=null,bestK=0,bestFull=false;
-       donors.forEach(dn=>{
-         if(used.has(dn.d.id)||dn.d.id===rec.d.id) return;
-         if(dn.p.ah!==rec.p.ah) return;
-         let maxD=aiMaxDonatable(dn.p); let needK=aiBanksNeededFrom(rec.p, dn.p);
-         let full=needK!==null&&needK<=maxD; let k=full?needK:maxD;
-         if(!best){ best=dn; bestK=k; bestFull=full; return; }
-         let bestSame=(best.d.kab===rec.d.kab)?0:1, curSame=(dn.d.kab===rec.d.kab)?0:1;
-         if(curSame<bestSame){ best=dn; bestK=k; bestFull=full; return; }
-         if(curSame===bestSame&&full&&!bestFull){ best=dn; bestK=k; bestFull=full; return; }
-       });
-       if(best){ used.add(best.d.id); donorPairs.push({rec:rec,don:best,k:bestK,full:bestFull}); }
-     }
-   }
- }catch(e){ donorPairs=[]; }
- // ===== APA YANG PERLU DIBENAHI — untuk chart Slide 2 & kesimpulan Slide 1 =====
- let noBackup=list.filter(d=>d.audit&&d.b1==="Tidak Ada Backup Time").length;
- let tipis=list.filter(d=>d.audit&&d.b1==="Backup Time 1-2 Jam").length;
- let mid=list.filter(d=>d.audit&&d.b1==="Backup Time 3-4 Jam").length;
- let bcpKosong=list.filter(d=>d.bcp==="Belum Diisi").length;
- let noBBT=list.filter(d=>d.audit&&(d.b1==="Belum Ada Data BBT")).length;
- let gensetBroken=0, gensetManual=0, envaNotValid=0;
- try{ list.forEach(d=>{ let g=""; try{ g=gensetStatusOf(d.id); }catch(e){ g=""; } if(g==="Broken"||g==="Hard Broken") gensetBroken++; else if(g==="Manual"||g==="Manual (Enva Valid)"||g==="Manual (Enva Not Valid)") gensetManual++; if(g==="Auto (Enva Not Valid)") envaNotValid++; }); }catch(e){}
- let aman=0; try{ aman=list.filter(d=>{ if(!d.audit) return false; if(d.b1!=="Backup Time diatas 4 Jam") return false; if(d.bcp!=="Ya") return false; try{ let g=gensetStatusOf(d.id); if(g==="Broken"||g==="Hard Broken") return false; }catch(e){} return true; }).length; }catch(e){ aman=b1_4p; }
- let perluTindakan=Math.max(0,total-aman);
- let b1_4pPct=b1Audit?((b1_4p/b1Audit*100).toFixed(0)+"%"):"-";
- let kabNoBackupTop=Object.entries(kabMap).map(e=>({kab:e[0],no:e[1].noBackup,total:e[1].total})).sort((a,b)=>b.no-a.no)[0];
- let kabNoBackupTxt=(kabNoBackupTop&&kabNoBackupTop.no>0)?kabNoBackupTop.kab+" ("+kabNoBackupTop.no+" site No Backup)":"Tidak ada kabupaten dengan No Backup (BCP Ya)";
- let prioRaw=[
-   {label:"No Backup R1",count:noBackup,color:"C00018"},
-   {label:"Backup 1-2 Jam",count:tipis,color:"FF6B00"},
-   {label:"BCP Belum Diisi",count:bcpKosong,color:"6B7280"},
-   {label:"Belum Audit",count:belum,color:"94A3B8"},
-   {label:"Genset Broken",count:gensetBroken,color:"C00018"},
-   {label:"Upgrade Daya",count:upCount,color:"7C0A0A"},
-   {label:"Add Module",count:rcCount,color:"EA580C"},
-   {label:"Setting BCL",count:bclCount,color:"2563EB"},
-   {label:"BBT Belum Ada",count:noBBT,color:"94A3B8"},
-   {label:"Genset Manual",count:gensetManual,color:"2563EB"}
- ].filter(x=>x.count>0).sort((a,b)=>b.count-a.count).slice(0,6);
- let prioCats=prioRaw.map(x=>x.label); let prioVals=prioRaw.map(x=>x.count); let prioCols=prioRaw.map(x=>x.color);
- if(!prioCats.length){ prioCats=["Tidak Ada Yang Perlu Dibenahi"]; prioVals=[1]; prioCols=["0B6E4F"]; }
- let topIssueTxt=prioRaw.length?prioRaw[0].label+" "+prioRaw[0].count+" site":"Semua indikator baik";
- let topUpTxt=topUp.length?topUp.slice(0,2).map(r=>r.id+" ("+Math.round(r.pln).toLocaleString("id-ID")+" ke "+Math.round(r.vaButuh).toLocaleString("id-ID")+" VA)").join(", "):"Tidak ada";
- let topRcTxt=topRc.length?topRc.slice(0,2).map(r=>r.id+" (+"+r.modulKurang+" modul)").join(", "):"Tidak ada";
- let donorTxt=donorPairs.length?donorPairs.slice(0,2).map(pr=>pr.don.d.id+" ke "+pr.rec.d.id+" ("+pr.k+" bank)").join(", "):"Belum ada pasangan donor aman — tambah bank baru";
- let EMU=914400;
- let RED="C00018", GREEN="0B6E4F", BLUE="2563EB", ORANGE="EA580C", GREY="6B7280", LGREY="D9DEE3", DARK="1F2937";
- let bar=(id,x,y,w,h,fill)=>{ if(w<=0) return ""; return pptShape(id,x,y,w,h,fill,[["",1,false,"FFFFFF"]],"","rect"); };
- function pptHeader(pageLabel){
-   let h="";
-   h+=pptShape(2,0,0,12192000,Math.round(0.92*EMU),"C00018",[["",10,false,"FFFFFF"]],"","rect");
-   h+=pptShape(3,Math.round(0.45*EMU),Math.round(0.10*EMU),Math.round(3.60*EMU),Math.round(0.72*EMU),"C00018",[["MOTI",24,true,"FFFFFF","l",0,0],["Live  •  BBT Ternate",9,false,"FFE0E3","l",0,0]],"","rect");
-   h+=pptShape(4,Math.round(8.10*EMU),Math.round(0.10*EMU),Math.round(4.78*EMU),Math.round(0.72*EMU),"C00018",[["MOTI Summary Report",14,true,"FFFFFF","r",0,30],[tgl+"  •  "+jam+" WIT  •  "+pageLabel,9,false,"FFE0E3","r",0,0]],"","rect");
-   h+=pptShape(5,0,Math.round(0.92*EMU),12192000,Math.round(0.30*EMU),"F2F3F5",[["Filter: "+filterTxt,8,false,"6B7280","c",0,0]],"","rect");
-   return h;
- }
- function pptFooter(note){
-   return pptShape(99,Math.round(0.45*EMU),Math.round(6.55*EMU),Math.round(12.43*EMU),Math.round(0.30*EMU),"F2F3F5",[[note,8,false,"6B7280","c",0,0]],"","rect");
+function pptShape(id,x,y,cx,cy,fill,lines,border,geom){ let paras=lines.map(L=>{ let t=L[0], sz=L[1]||12, b=L[2]?1:0, col=L[3]||"333333", alg=L[4]||"l", bef=L[5]||0, aft=L[6]||0; return '<a:p><a:pPr algn="'+alg+'" spcBef="'+bef+'" spcAft="'+aft+'"><a:lnSpc><a:spcPct val="115000"/></a:lnSpc></a:pPr><a:r><a:rPr lang="en-US" sz="'+(sz*100)+'" b="'+b+'"><a:solidFill><a:srgbClr val="'+col+'"/></a:solidFill></a:rPr><a:t>'+pptEsc(t)+'</a:t></a:r></a:p>'; }).join(""); let ln = border ? '<a:ln w="9525"><a:solidFill><a:srgbClr val="'+border+'"/></a:solidFill></a:ln>' : '<a:ln><a:noFill/></a:ln>'; let prst = (geom==="round") ? '<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 8000"/></a:avLst></a:prstGeom>' : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'; return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="Shape '+id+'"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'+prst+(fill==="none"?'<a:noFill/>':'<a:solidFill><a:srgbClr val="'+fill+'"/></a:solidFill>')+ln+'</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="114300" tIns="68580" rIns="114300" bIns="68580"><a:normAutofit fontScale="100000" lnSpcReduction="20000"/></a:bodyPr><a:lstStyle/>'+paras+'</p:txBody></p:sp>'; }
+function pptGradShape(id,x,y,cx,cy,c1,c2,lines,border,geom){ let paras=lines.map(L=>{ let t=L[0], sz=L[1]||12, b=L[2]?1:0, col=L[3]||"333333", alg=L[4]||"l", bef=L[5]||0, aft=L[6]||0; return '<a:p><a:pPr algn="'+alg+'" spcBef="'+bef+'" spcAft="'+aft+'"><a:lnSpc><a:spcPct val="115000"/></a:lnSpc></a:pPr><a:r><a:rPr lang="en-US" sz="'+(sz*100)+'" b="'+b+'"><a:solidFill><a:srgbClr val="'+col+'"/></a:solidFill></a:rPr><a:t>'+pptEsc(t)+'</a:t></a:r></a:p>'; }).join(""); let ln = border ? '<a:ln w="9525"><a:solidFill><a:srgbClr val="'+border+'"/></a:solidFill></a:ln>' : '<a:ln><a:noFill/></a:ln>'; let prst = (geom==="round") ? '<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 8000"/></a:avLst></a:prstGeom>' : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'; return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="Shape '+id+'"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'+prst+'<a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0"><a:srgbClr val="'+c1+'"/></a:gs><a:gs pos="100000"><a:srgbClr val="'+c2+'"/></a:gs></a:gsLst><a:lin ang="5400000" scaled="1"/></a:gradFill>'+ln+'</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="114300" tIns="68580" rIns="114300" bIns="68580"><a:normAutofit fontScale="100000" lnSpcReduction="20000"/></a:bodyPr><a:lstStyle/>'+paras+'</p:txBody></p:sp>'; }
+function pptPicShape(id,x,y,cx,cy,rId){ return '<p:pic><p:nvPicPr><p:cNvPr id="'+id+'" name="MOTI Icon"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="'+rId+'"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'; }
+function pptHeader(pageLabel, imgRId){
+    let h="";
+    h+=pptGradShape(2,0,0,12192000,Math.round(0.66*EMU),"E30613","FF6B00",[["",10,false,"FFFFFF"]],"","rect");
+    let tx=0.45;
+    if(imgRId){ h+=pptPicShape(3,Math.round(0.45*EMU),Math.round(0.08*EMU),Math.round(0.50*EMU),Math.round(0.50*EMU),imgRId); tx=1.05; }
+    h+=pptShape(4,Math.round(tx*EMU),Math.round(0.08*EMU),Math.round(5.00*EMU),Math.round(0.50*EMU),"none",[["MOTI Live  •  Report Summary",15,true,"FFFFFF","l",0,0]],"","rect");
+    h+=pptShape(5,Math.round(8.10*EMU),Math.round(0.08*EMU),Math.round(4.78*EMU),Math.round(0.50*EMU),"none",[[tgl+"  •  "+jam+" WIT  •  "+pageLabel,9.5,false,"FFE0E3","r",0,0]],"","rect");
+    h+=pptShape(6,0,Math.round(0.66*EMU),12192000,Math.round(0.28*EMU),"F2F3F5",[["Filter: "+filterTxt,9,false,"6B7280","c",0,0]],"","rect");
+    return h;
+  }
+  function pptFooter(note){
+   return pptShape(99,Math.round(0.45*EMU),Math.round(7.08*EMU),Math.round(12.43*EMU),Math.round(0.28*EMU),"F2F3F5",[[note,8.5,false,"6B7280","c",0,0]],"","rect");
  }
  // ===== CHART NATIVE PowerPoint — data bisa diklik / diedit di PowerPoint, bukan gambar =====
  let pptBarChartXml=(title,cats,vals,colors,barDir)=>{
@@ -1741,92 +1617,322 @@ function downloadReportPPT(){ try{
    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:date1904 val="0"/><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="en-US" sz="1200" b="1"><a:solidFill><a:srgbClr val="1F2937"/></a:solidFill></a:rPr><a:t>'+pptEsc(title)+'</a:t></a:r></a:p></c:rich></c:tx><c:layout/><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:doughnutChart><c:varyColors val="0"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:strRef><c:f>Sheet1!$B$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Jumlah Site</c:v></c:pt></c:strCache></c:strRef></c:tx>'+dPts+'<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$'+lastRow+'</c:f><c:strCache><c:ptCount val="'+n+'"/>'+catPts+'</c:strCache></c:strRef></c:cat><c:val><c:numRef><c:f>Sheet1!$B$2:$B$'+lastRow+'</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="'+n+'"/>'+valPts+'</c:numCache></c:numRef></c:val></c:ser><c:dLbls><c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="1"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/><c:showLeaderLines val="1"/></c:dLbls><c:firstSliceAng val="0"/><c:holeSize val="55"/></c:doughnutChart></c:plotArea><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/><c:showDLblsOverMax val="0"/></c:chart><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900"/></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr></c:chartSpace>';
  };
  let pptChartFrame=(id,x,y,cx,cy,rId)=>{ return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="'+id+'" name="Chart '+id+'"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="'+rId+'"/></a:graphicData></a:graphic></p:graphicFrame>'; };
- // ---------- SLIDE 1 — RINGKASAN ALL SITE ----------
- let s1="";
- s1+=pptShape(1,0,0,12192000,6858000,"FFFFFF",[["",10,false,"FFFFFF"]],"","rect");
- s1+=pptHeader("1 / 2  •  Ringkasan All Site");
- s1+=pptShape(6,Math.round(0.45*EMU),Math.round(1.30*EMU),Math.round(12.43*EMU),Math.round(0.30*EMU),"FFFFFF",[["1 — RINGKASAN ALL SITE",14,true,"C00018","l",0,0]],"","rect");
- s1+=pptShape(7,Math.round(0.45*EMU),Math.round(1.58*EMU),Math.round(12.43*EMU),Math.round(0.28*EMU),"FFFFFF",[["Semua site dalam filter — bukan sampel  •  Target BCP: backup lebih dari 4 jam  •  Genset siap saat PLN padam",9,false,"6B7280","l",0,0]],"","rect");
- // KPI strip — 4 kartu
- let kpiY=1.90, kpiH=0.90, kpiW=3.00, kpiGap=0.14;
- let kpiX=[0.45,3.59,6.73,9.87];
- let kpis=[
-   ["TOTAL SITE",total+" site","Teraudit "+audit+"  •  Belum "+belum,"C00018"],
-   ["TERAUDIT",pct,audit+" dari "+total+" site teraudit","C00018"],
-   ["BCP YA",bcpYa+" site","Teraudit "+bcpYaAudit+" ("+bcpPct+")  •  Belum Diisi "+bcpBelum,"0B6E4F"],
-   ["BACKUP LEBIH DARI 4 JAM  (R1)",b1_4p+" site","Dari "+b1Audit+" teraudit ("+b1_4pPct+")  •  Aman","0B6E4F"]
- ];
- kpis.forEach((k,i)=>{
-   let x=kpiX[i];
-   s1+=pptShape(10+i,Math.round(x*EMU),Math.round(kpiY*EMU),Math.round(kpiW*EMU),Math.round(kpiH*EMU),"FFFFFF",[[k[0],8,true,"6B7280","l",0,60],[k[1],15,true,k[3],"l",0,60],[k[2],8,false,"1F2937","l",0,0]],"D9DEE3","round");
- });
- // Charts — native, bisa diklik di PowerPoint
- s1+=pptShape(30,Math.round(0.45*EMU),Math.round(2.92*EMU),Math.round(6.20*EMU),Math.round(2.52*EMU),"FFFFFF",[["",10,false,"FFFFFF"]],"D9DEE3","round");
- s1+=pptShape(31,Math.round(6.85*EMU),Math.round(2.92*EMU),Math.round(6.03*EMU),Math.round(2.52*EMU),"FFFFFF",[["",10,false,"FFFFFF"]],"D9DEE3","round");
- let b1Cats=["Tidak Ada","1-2 Jam","3-4 Jam","Diatas 4 Jam"]; let b1Vals=[b1TidakAda,b1_12,b1_34,b1_4p]; let b1Cols=["C00018","FF6B00","2563EB","0B6E4F"];
- let gCats=["Auto","Manual","Broken","Hard Broken"]; let gVals=[gAuto,gMan,gBrk,gHard]; let gCols=["0B6E4F","2563EB","FF6B00","C00018"];
- if(gTotal===0){ gCats=["Tidak Ada Data Genset"]; gVals=[1]; gCols=["D9DEE3"]; }
- let chart1Xml=pptBarChartXml("Backup Time — Rectifier 1  (dari "+b1Audit+" teraudit)",b1Cats,b1Vals,b1Cols,"col");
- let chart2Xml=pptDoughnutChartXml("Kondisi Genset  •  "+gWeek+"  (Total "+gTotal+")",gCats,gVals,gCols);
- s1+=pptChartFrame(101,Math.round(0.60*EMU),Math.round(3.02*EMU),Math.round(5.90*EMU),Math.round(2.30*EMU),"rId2");
- s1+=pptChartFrame(102,Math.round(7.00*EMU),Math.round(3.02*EMU),Math.round(5.73*EMU),Math.round(2.30*EMU),"rId3");
- // Kesimpulan
- s1+=pptShape(40,Math.round(0.45*EMU),Math.round(5.56*EMU),Math.round(12.43*EMU),Math.round(0.85*EMU),"FFF7F7",[["KESIMPULAN — BACA 10 DETIK",9,true,"C00018","l",0,80],["Aman operasi: "+aman+" site (BCP Ya + backup lebih dari 4 jam + genset tidak Broken)  •  Perlu tindakan: "+perluTindakan+" site.",9,true,"1F2937","l",0,80],["Fokus utama: "+topIssueTxt+"  •  Kabupaten paling banyak No Backup (BCP Ya): "+kabNoBackupTxt+"  •  Detail kebutuhan & siasat di Slide 2.",8,false,"1F2937","l",0,0]],"E5A0A0","round");
- s1+=pptFooter("MOTI Live  •  BBT Ternate  •  Angka mengikuti filter di dashboard  •  Chart native — klik chart di PowerPoint untuk lihat / edit datanya  •  Lanjut ke Slide 2 untuk kebutuhan & siasat.");
- let slide1='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+s1+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
- // ---------- SLIDE 2 — KEBUTUHAN • PERLU DIBENAHI • SIASAT OPERASI NORMAL ----------
- let s2="";
- s2+=pptShape(1,0,0,12192000,6858000,"FFFFFF",[["",10,false,"FFFFFF"]],"","rect");
- s2+=pptHeader("2 / 2  •  Kebutuhan & Siasat");
- s2+=pptShape(6,Math.round(0.45*EMU),Math.round(1.30*EMU),Math.round(12.43*EMU),Math.round(0.30*EMU),"FFFFFF",[["2 — KEBUTUHAN SITE  •  PERLU DIBENAHI  •  SIASAT OPERASI NORMAL",14,true,"C00018","l",0,0]],"","rect");
- s2+=pptShape(7,Math.round(0.45*EMU),Math.round(1.58*EMU),Math.round(12.43*EMU),Math.round(0.28*EMU),"FFFFFF",[["Kebutuhan dari POWER CALC (ZTE B6-B77), target backup 4 jam  •  Siasat = cara tetap operasi normal sebelum perbaikan permanen",9,false,"6B7280","l",0,0]],"","rect");
- // Needs strip — 3 kartu
- let needX=[0.45,4.65,8.85]; let needW=4.03; let needY=1.90; let needH=0.95;
- let needs=[
-   ["PERLU UPGRADE DAYA",upCount+" site  •  +"+Math.round(totalVaGap).toLocaleString("id-ID")+" VA","Paling banyak: "+tarifTxt+"  •  Cek POWER CALC","C00018"],
-   ["PERLU ADD MODULE",rcCount+" site  •  +"+totalModulKurang+" modul","Overlap daya + modul: "+bothCount+" site  •  Ganti NOK dulu","EA580C"],
-   ["PERLU SETTING BCL",bclCount+" site  •  Coeff A di bawah 0.15","Tanpa biaya — setting CSU + AC Limit, uji recovery","2563EB"]
- ];
- needs.forEach((k,i)=>{
-   let x=needX[i];
-   s2+=pptShape(10+i,Math.round(x*EMU),Math.round(needY*EMU),Math.round(needW*EMU),Math.round(needH*EMU),"FFFFFF",[[k[0],8,true,"6B7280","l",0,60],[k[1],13,true,k[3],"l",0,60],[k[2],8,false,"1F2937","l",0,0]],"D9DEE3","round");
- });
- // Kiri: chart Top Perlu Dibenahi — native horizontal bar
- s2+=pptShape(30,Math.round(0.45*EMU),Math.round(2.97*EMU),Math.round(6.20*EMU),Math.round(2.50*EMU),"FFFFFF",[["",10,false,"FFFFFF"]],"D9DEE3","round");
- let chart3Xml=pptBarChartXml("Top Yang Perlu Dibenahi  (jumlah site)",[...prioCats].reverse(),[...prioVals].reverse(),[...prioCols].reverse(),"bar");
- s2+=pptChartFrame(101,Math.round(0.60*EMU),Math.round(3.07*EMU),Math.round(5.90*EMU),Math.round(2.28*EMU),"rId2");
- // Kanan: Siasat
- s2+=pptShape(31,Math.round(6.85*EMU),Math.round(2.97*EMU),Math.round(6.03*EMU),Math.round(2.50*EMU),"FFF7F7",[["SIASAT AGAR TETAP OPERASI NORMAL",9,true,"C00018","l",0,80]],"E5A0A0","round");
- let siasat=[
-   ["No Backup / Backup tipis — SIASAT: Genset standby + BBM penuh, kurangi beban LLVD (matikan non-prio). PERMANEN: Donor / tambah bank / ganti baterai NOK.",8,false,"1F2937","l",0,40],
-   ["Daya belum upgrade — SIASAT: Turunkan BCL ke Coeff A, aktifkan AC Limit, jangan charging penuh saat beban puncak. PERMANEN: Upgrade daya ke VA butuh.",8,false,"1F2937","l",0,40],
-   ["Modul kurang — SIASAT: Rotasi / pinjam modul site sehat, ganti modul NOK, batasi charging. PERMANEN: Tambah modul.",8,false,"1F2937","l",0,40],
-   ["Genset Broken / Manual — SIASAT: Genset portable / ATS manual standby, jadwal jaga. PERMANEN: Perbaiki ATS / aki / BBM, validasi Enva.",8,false,"1F2937","l",0,40]
- ];
- s2+=pptShape(33,Math.round(7.05*EMU),Math.round(3.32*EMU),Math.round(5.63*EMU),Math.round(1.95*EMU),"FFF7F7",siasat,"","rect");
- // Rencana tindak + contoh
- s2+=pptShape(40,Math.round(0.45*EMU),Math.round(5.59*EMU),Math.round(12.43*EMU),Math.round(0.82*EMU),"FFFFFF",[["RENCANA TINDAK — URUTAN",9,true,"C00018","l",0,80],["1) Hari ini: BCL + AC Limit + genset standby (tanpa biaya)  →  2) Minggu ini: Donor baterai / rotasi modul  →  3) Berikutnya: Upgrade daya + tambah modul + perbaiki genset  →  4) Tiap minggu: Audit ulang + validasi BBT & MOTI.",8,false,"1F2937","l",0,80],["Contoh teratas — Upgrade: "+topUpTxt+"  •  Modul: "+topRcTxt+"  •  Donor: "+donorTxt,8,false,"6B7280","l",0,0]],"D9DEE3","round");
- s2+=pptFooter("Rumus: VA butuh lebih dari PLN = Upgrade  •  Modul butuh lebih dari modul = Add Module  •  Coeff A di bawah 0.15 = Setting BCL  •  Donor: Ah sama, donor tetap lebih dari 4 jam  •  Cek per-site di POWER CALC.");
- let slide2='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+s2+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
- let theme='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office Theme"><a:themeElements><a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F497D"/></a:dk2><a:lt2><a:srgbClr val="EEECE1"/></a:lt2><a:accent1><a:srgbClr val="4F81BD"/></a:accent1><a:accent2><a:srgbClr val="C0504D"/></a:accent2><a:accent3><a:srgbClr val="9BBB59"/></a:accent3><a:accent4><a:srgbClr val="8064A2"/></a:accent4><a:accent5><a:srgbClr val="4BACC6"/></a:accent5><a:accent6><a:srgbClr val="F79646"/></a:accent6><a:hlink><a:srgbClr val="0000FF"/></a:hlink><a:folHlink><a:srgbClr val="800080"/></a:folHlink></a:clrScheme><a:fontScheme name="Office"><a:majorFont><a:latin typeface="Calibri"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
- let contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/presProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"/><Override PartName="/ppt/viewProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml"/><Override PartName="/ppt/tableStyles.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/slides/slide2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/charts/chart2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/charts/chart3.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>';
- let rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>';
- let presentation='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId5"/><p:sldId id="257" r:id="rId6"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>';
- let presentationRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps" Target="presProps.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/viewProps" Target="viewProps.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/><Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles" Target="tableStyles.xml"/></Relationships>';
- let presProps='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentationPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:presentationPr>';
- let viewProps='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:viewPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" lastView="sldThumbnailView"><p:normalViewPr><p:restoredLeft sz="15620"/><p:restoredTop sz="94660"/></p:normalViewPr><p:gridSpacing cx="76200" cy="76200"/></p:viewPr>';
- let tableStyles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:tblStyleLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" def="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"/>';
- let slideMaster='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMap><a:masterClrMapping/></p:clrMap><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>';
- let slideMasterRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>';
- let slideLayout='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1"><p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
- let slideLayoutRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>';
- let slide1Rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart2.xml"/></Relationships>';
- let slide2Rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart3.xml"/></Relationships>';
- let chartRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
- let core='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>MOTI Live - Report Summary</dc:title><dc:creator>MOTI Live</dc:creator><cp:lastModifiedBy>MOTI Live</cp:lastModifiedBy></cp:coreProperties>';
- let app='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>MOTI Live</Application><Slides>2</Slides></Properties>';
- let files=[{name:"[Content_Types].xml",data:contentTypes},{name:"_rels/.rels",data:rels},{name:"ppt/presentation.xml",data:presentation},{name:"ppt/_rels/presentation.xml.rels",data:presentationRels},{name:"ppt/presProps.xml",data:presProps},{name:"ppt/viewProps.xml",data:viewProps},{name:"ppt/tableStyles.xml",data:tableStyles},{name:"ppt/slides/slide1.xml",data:slide1},{name:"ppt/slides/_rels/slide1.xml.rels",data:slide1Rels},{name:"ppt/slides/slide2.xml",data:slide2},{name:"ppt/slides/_rels/slide2.xml.rels",data:slide2Rels},{name:"ppt/charts/chart1.xml",data:chart1Xml},{name:"ppt/charts/_rels/chart1.xml.rels",data:chartRels},{name:"ppt/charts/chart2.xml",data:chart2Xml},{name:"ppt/charts/_rels/chart2.xml.rels",data:chartRels},{name:"ppt/charts/chart3.xml",data:chart3Xml},{name:"ppt/charts/_rels/chart3.xml.rels",data:chartRels},{name:"ppt/slideLayouts/slideLayout1.xml",data:slideLayout},{name:"ppt/slideLayouts/_rels/slideLayout1.xml.rels",data:slideLayoutRels},{name:"ppt/slideMasters/slideMaster1.xml",data:slideMaster},{name:"ppt/slideMasters/_rels/slideMaster1.xml.rels",data:slideMasterRels},{name:"ppt/theme/theme1.xml",data:theme},{name:"docProps/core.xml",data:core},{name:"docProps/app.xml",data:app}];
- let zipBytes=pptZip(files); let blob=new Blob([zipBytes],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}); let y=now.getFullYear(), m=String(now.getMonth()+1).padStart(2,"0"), d=String(now.getDate()).padStart(2,"0"); let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="MOTI-Report-Summary-"+y+"-"+m+"-"+d+".pptx"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); }catch(err){ alert("Gagal download Report Summary: "+err.message); } }
+  function downloadReportPPT(){ try{
+  let list=[]; try{ list=filtered(); }catch(e){ list=[]; }
+  if(!list.length){ try{ list=enriched(); }catch(e){ list=[]; } }
+  let total=list.length;
+  let audited=list.filter(d=>d.audit);
+  let audit=audited.length;
+  let belum=total-audit;
+  let belumIds=list.filter(d=>!d.audit).map(d=>d.id);
+  let pct=(a,b)=>b?Math.round(a/b*100):0;
+  let fmt=(n)=>Math.round(n).toLocaleString("id-ID");
+  let shortKab=(k)=>String(k||"").replace("KOTA ","").replace("HALMAHERA ","H.");
+  let BT4=["Backup Time 1-2 Jam","Backup Time 3-4 Jam","Tidak Ada Backup Time","Belum Ada Data BBT"];
+  let SID={v:10}; let nid=()=>SID.v++;
+  // ===== Icon MOTI (favicon) -> bytes PNG =====
+  let motiIconBytes=null;
+  try{
+    let b64="";
+    try{ let lk=document.querySelector('link[rel="icon"]'); if(lk&&lk.href&&lk.href.indexOf("base64,")>=0) b64=lk.href.split("base64,")[1]; }catch(e){}
+    if(!b64){ try{ b64=(typeof window!=="undefined"&&window.MOTI_ICON_B64)?window.MOTI_ICON_B64:""; }catch(e){} }
+    if(b64){ let bin=atob(b64); let u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); motiIconBytes=u8; }
+  }catch(e){ motiIconBytes=null; }
+  let hasIcon=!!motiIconBytes;
+  // ===== Power calc (rec diperluas: bank, totalAh, butuhAh, llvdSet, blvdSet) =====
+  let powerList=[]; let upList=[]; let rcList=[]; let bclList=[];
+  list.filter(d=>d.audit).forEach(d=>{ try{
+    let M=(typeof RAW!=="undefined"&&RAW.MOTI)?(RAW.MOTI[d.id]||{}):{};
+    let S=(typeof RAW!=="undefined"&&RAW.SITELIST)?(RAW.SITELIST[d.id]||{}):{};
+    let load=pcRawFirst(M,"Rect1 Load Current"); if(load==null) load=pcRawFirst(M,"Rect2 Load Current"); if(load==null) load=0;
+    if(!(load>0)) return;
+    let llvdLoad=pcRawFirst(M,"Rect1 LLVD Load"); if(llvdLoad==null) llvdLoad=0;
+    let ok1=pcRawFirst(M,"Rect1 Modul OK")||0, nok1=pcRawFirst(M,"Rect1 Modul NOK")||0; let modul=ok1+nok1;
+    if(modul===0){ let ok2=pcRawFirst(M,"Rect2 Modul OK")||0, nok2=pcRawFirst(M,"Rect2 Modul NOK")||0; modul=ok2+nok2; }
+    let dayaModul=pcParseModulW(pcRaw(M,"Rect1 Tipe"))||pcParseModulW(pcRaw(M,"Rect2 Tipe"))||3000;
+    let plnRaw=pcRaw(S,"Daya PLN"); let pln=pcParseNum(plnRaw); if(pln==null) pln=pcRawFirst(M,"Daya MainPower"); if(pln==null) pln=0; if(/kVA/i.test(String(plnRaw))&&pln<1000) pln=pln*1000;
+    if(!(pln>0)||!(modul>0)) return;
+    let voltLow=pcRawFirst(M,"Tegangan Phasa"); if(voltLow==null) voltLow=pcRawFirst(M,"Tegangan R-S-T terhadap N"); if(voltLow==null||voltLow<100||voltLow>300) voltLow=185;
+    let floatV=pcRawFirst(M,"Rect1 Bus Voltage"); if(floatV==null||floatV<40||floatV>60) floatV=53.5;
+    let eff=pcRawFirst(M,"Efisiensi"); if(eff==null||eff<=0||eff>100) eff=94;
+    let pf=pcRawFirst(M,"Power Factor"); if(pf==null||pf<=0||pf>1) pf=0.9;
+    let bank=pcRawFirst(M,"Rect1 Battery OK"); if(bank==null) bank=0;
+    let llvdSet=pcRawFirst(M,"Rect1 LVD Non Prio"); if(llvdSet==null) llvdSet=46;
+    let blvdSet=pcRawFirst(M,"Rect1 LVD Prio"); if(blvdSet==null) blvdSet=46;
+    let target=4, ah=100, sohF=0.95, effF=eff/100;
+    let loadBlvd=Math.max(0,load-llvdLoad); let totalAh=bank*ah;
+    let derating=voltLow>=180?1:Math.max(0.4,(voltLow-100)/80);
+    let dod=Math.min(0.90,Math.max(0.50,0.72+(46-blvdSet)*0.05));
+    let butuhAh=(sohF*dod>0)?(llvdSet<=blvdSet?(target*load)/(sohF*dod):((target*0.82*load)+(target*0.18*loadBlvd))/(sohF*dod)):0;
+    let chargeIdeal=Math.max(totalAh,butuhAh)*0.16;
+    let modulButuh=(dayaModul*derating>0)?pcCeil(((load+chargeIdeal)*floatV)/(dayaModul*derating)+1):0;
+    let modulKurang=Math.max(0,modulButuh-modul);
+    let vaButuh=(effF>0&&pf>0&&voltLow>0)?(((load+chargeIdeal)*floatV)/(effF*pf))*(220/voltLow):0;
+    let tarif=vaButuh<=10600?"10.600 VA":vaButuh<=13200?"13.200 VA":vaButuh<=16500?"16.500 VA":vaButuh<=23000?"23.000 VA":vaButuh<=33000?"33.000 VA":"41.500 VA";
+    let dayaAktifAktual=(pln*voltLow*pf)/220; let maxDcPln=floatV?(dayaAktifAktual*effF)/floatV:0; let sisaAvg=maxDcPln-load;
+    let coeffA=totalAh>0?Math.min(0.15,Math.max(0.03,Math.round((sisaAvg/totalAh)*100)/100)):0;
+    let needUp=vaButuh>pln; let needRc=modulKurang>0; let needBcl=totalAh>0&&coeffA<0.15;
+    let rec={id:d.id,name:d.name,kab:d.kab,load:load,modul:modul,modulButuh:modulButuh,modulKurang:modulKurang,pln:pln,vaButuh:vaButuh,vaGap:vaButuh-pln,tarif:tarif,voltLow:voltLow,needUp:needUp,needRc:needRc,needBcl:needBcl,coeffA:coeffA,sisaAvg:sisaAvg,bank:bank,totalAh:totalAh,butuhAh:butuhAh,llvdSet:llvdSet,blvdSet:blvdSet};
+    powerList.push(rec);
+    if(needUp) upList.push(rec); if(needRc) rcList.push(rec); if(needBcl) bclList.push(rec);
+  }catch(e){} });
+  let upCount=upList.length, rcCount=rcList.length, bclCount=bclList.length;
+  let totalVaGap=upList.reduce((a,r)=>a+Math.max(0,r.vaGap),0);
+  let totalModulKurang=rcList.reduce((a,r)=>a+r.modulKurang,0);
+  let tarifMap={}; upList.forEach(r=>{ tarifMap[r.tarif]=(tarifMap[r.tarif]||0)+1; });
+  let tarifTxt=Object.entries(tarifMap).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>e[0]+" ("+e[1]+")").join("  •  ")||"-";
+  // ===== Genset =====
+  let gensetOf=(id)=>{ try{ return gensetStatusOf(id); }catch(e){ return "-"; } };
+  let gNorm=(g)=>{ g=String(g||""); if(g==="OK"||g==="Auto"||g.indexOf("Auto")===0) return "OK"; if(g==="Manual"||g.indexOf("Manual")===0) return "Manual"; if(g==="Broken") return "Broken"; if(g==="Hard Broken") return "Hard Broken"; return g; };
+  let gCount={ok:0,manual:0,broken:0,hbroken:0,noGenset:0,other:0};
+  list.forEach(d=>{
+    let ada=false; try{ ada=GENSET.some(x=>x.id===d.id); }catch(e){}
+    let g=gensetOf(d.id);
+    if(!ada && (g==="-"||g===""||g==null)){ gCount.noGenset++; return; }
+    let gn=gNorm(g);
+    if(gn==="OK") gCount.ok++;
+    else if(gn==="Manual") gCount.manual++;
+    else if(gn==="Broken") gCount.broken++;
+    else if(gn==="Hard Broken") gCount.hbroken++;
+    else gCount.other++;
+  });
+  let gRusak=gCount.broken+gCount.hbroken;
+  let gTotal=gCount.ok+gCount.manual+gCount.broken+gCount.hbroken+gCount.other;
+  // ===== Baterai: tambah vs ganti =====
+  let batGantiList=list.filter(d=>d.audit).filter(d=>{
+    let M=(typeof RAW!=="undefined"&&RAW.MOTI)?(RAW.MOTI[d.id]||{}):{};
+    let bank=pcRawFirst(M,"Rect1 Battery OK"); if(bank==null) bank=0;
+    let g=gNorm(gensetOf(d.id));
+    return bank===0 || (d.b1==="Tidak Ada Backup Time"&&g!=="Broken"&&g!=="Hard Broken");
+  });
+  let batGantiIds={}; batGantiList.forEach(d=>{ batGantiIds[d.id]=1; });
+  let batTambahList=powerList.filter(r=>!batGantiIds[r.id]&&r.bank>0&&r.totalAh<r.butuhAh);
+  let batTambahBanks=batTambahList.reduce((a,r)=>a+Math.max(0,Math.ceil((r.butuhAh-r.totalAh)/100)),0);
+  // ===== LVD =====
+  let lvdNonStd=powerList.filter(r=>r.llvdSet!==46||r.blvdSet!==46).length;
+  let lvdList=list.filter(d=>d.audit&&BT4.includes(d.b1));
+  // ===== Slide 1 aggregates =====
+  let kabMap={};
+  list.forEach(d=>{ if(!kabMap[d.kab]) kabMap[d.kab]={kab:d.kab,audit:0,total:0}; kabMap[d.kab].total++; if(d.audit) kabMap[d.kab].audit++; });
+  let kabAudited=Object.values(kabMap).sort((a,b)=>b.audit-a.audit);
+  let kabBelumMax=kabAudited.slice().sort((a,b)=>(b.total-b.audit)-(a.total-a.audit))[0];
+  let CLS_ORDER=["Platinum","Gold","Silver","Bronze"];
+  let clsMap={}; CLS_ORDER.forEach(c=>clsMap[c]={cls:c,total:0,audit:0,noBackup:0});
+  list.forEach(d=>{
+    let c=CLS_ORDER.includes(d.cls)?d.cls:"Bronze";
+    if(!clsMap[c]) clsMap[c]={cls:c,total:0,audit:0,noBackup:0};
+    clsMap[c].total++; if(d.audit) clsMap[c].audit++;
+    if(d.bcp==="Ya"&&d.audit&&(d.b1==="Belum Ada Data BBT"||d.b1==="Tidak Ada Backup Time")) clsMap[c].noBackup++;
+  });
+  let clsRawan=CLS_ORDER.map(c=>clsMap[c]).slice().sort((a,b)=>b.noBackup-a.noBackup)[0];
+  let bcpYa=list.filter(d=>d.bcp==="Ya").length;
+  let bcpTidak=list.filter(d=>d.bcp==="Tidak").length;
+  let bcpKosong=total-bcpYa-bcpTidak;
+  let bcpYaAudit=list.filter(d=>d.bcp==="Ya"&&d.audit).length;
+  let bt={gt4:0,t34:0,t12:0,nb:0,bbt:0,other:0};
+  audited.forEach(d=>{
+    if(d.b1==="Backup Time diatas 4 Jam") bt.gt4++;
+    else if(d.b1==="Backup Time 3-4 Jam") bt.t34++;
+    else if(d.b1==="Backup Time 1-2 Jam") bt.t12++;
+    else if(d.b1==="Tidak Ada Backup Time") bt.nb++;
+    else if(d.b1==="Belum Ada Data BBT") bt.bbt++;
+    else bt.other++;
+  });
+  let backupLt4=bt.t34+bt.t12+bt.nb+bt.bbt;
+  // ===== Slide 3 aggregates =====
+  let byId={}; list.forEach(d=>byId[d.id]=d);
+  let clsAgg={}; CLS_ORDER.forEach(c=>clsAgg[c]={cls:c,total:0,audit:0,noBackup:0,gRusak:0,lt4:0,up:0,rc:0,bcl:0,batTambah:0,batGanti:0});
+  list.forEach(d=>{
+    let c=CLS_ORDER.includes(d.cls)?d.cls:"Bronze"; let a=clsAgg[c];
+    a.total++; if(d.audit) a.audit++;
+    if(d.bcp==="Ya"&&d.audit&&(d.b1==="Belum Ada Data BBT"||d.b1==="Tidak Ada Backup Time")) a.noBackup++;
+    let g=gNorm(gensetOf(d.id)); if(g==="Broken"||g==="Hard Broken") a.gRusak++;
+    if(d.audit&&BT4.includes(d.b1)) a.lt4++;
+  });
+  powerList.forEach(r=>{
+    let d=byId[r.id]; if(!d) return;
+    let c=CLS_ORDER.includes(d.cls)?d.cls:"Bronze"; let a=clsAgg[c];
+    if(r.needUp) a.up++; if(r.needRc) a.rc++; if(r.needBcl) a.bcl++;
+    if(batGantiIds[r.id]) a.batGanti++;
+    else if(r.bank>0&&r.totalAh<r.butuhAh) a.batTambah++;
+  });
+  let clsTarget={Platinum:"Pertahankan — nol No Backup, nol genset rusak.",Gold:"Naik ke Platinum — tutup sisa gap backup & BCL.",Silver:"Fokus utama — bereskan No Backup & baterai.",Bronze:"Audit dulu — belum ada data, lalu kejar Silver."};
+  let clsColor={Platinum:"E30613",Gold:"FF6B00",Silver:"2563EB",Bronze:"B45309"};
+  let clsAction=(a)=>{
+    let acts=[];
+    if(a.total-a.audit>0) acts.push("Audit "+(a.total-a.audit)+" site belum audit.");
+    if(a.noBackup>0) acts.push("Bereskan "+a.noBackup+" site No Backup (P1 dulu).");
+    if(a.lt4>0) acts.push("Naikkan backup "+a.lt4+" site ke >4 jam (baterai + modul).");
+    if(a.gRusak>0) acts.push("Perbaiki "+a.gRusak+" genset rusak.");
+    if(a.bcl>0) acts.push("Setting BCL "+a.bcl+" site (Coeff A + AC Limit).");
+    if(!acts.length) acts=["Pertahankan: audit rutin + validasi BBT tiap minggu.","Jaga backup >4 jam + genset Auto."];
+    if(acts.length<2) acts.push("Audit rutin + validasi BBT tiap minggu.");
+    return acts.slice(0,2);
+  };
+  // ===== Slide builders =====
+  let slideTitle=(title,sub)=>{
+    let s="";
+    s+=pptShape(nid(),Math.round(0.45*EMU),Math.round(1.00*EMU),Math.round(12.43*EMU),Math.round(0.30*EMU),"FFFFFF",[[title,18,true,"E30613","l",0,0]],"","rect");
+    s+=pptShape(nid(),Math.round(0.45*EMU),Math.round(1.30*EMU),Math.round(12.43*EMU),Math.round(0.18*EMU),"FFFFFF",[[sub,9,false,"6B7280","l",0,0]],"","rect");
+    s+=pptGradShape(nid(),Math.round(0.45*EMU),Math.round(1.52*EMU),Math.round(12.43*EMU),Math.round(0.045*EMU),"E30613","FF6B00",[["",10,false,"FFFFFF"]],"","rect");
+    return s;
+  };
+  let s1Panel=(x,y,letter,title,tColor,border,chartRId,breakParas)=>{
+    let s="";
+    s+=pptShape(nid(),Math.round(x*EMU),Math.round(y*EMU),Math.round(4.05*EMU),Math.round(2.58*EMU),"FFFFFF",[["",10,false,"FFFFFF"]],border,"round");
+    s+=pptShape(nid(),Math.round((x+0.14)*EMU),Math.round((y+0.08)*EMU),Math.round(3.77*EMU),Math.round(0.24*EMU),"FFFFFF",[[letter+"  "+title,10,true,tColor,"l",0,0]],"","rect");
+    s+=pptChartFrame(nid(),Math.round((x+0.10)*EMU),Math.round((y+0.38)*EMU),Math.round(1.90*EMU),Math.round(2.05*EMU),chartRId);
+    s+=pptShape(nid(),Math.round((x+2.08)*EMU),Math.round((y+0.38)*EMU),Math.round(1.83*EMU),Math.round(2.05*EMU),"FFFFFF",breakParas,"","rect");
+    return s;
+  };
+  let s2Panel=(x,y,w,paras,border)=>{
+    let s="";
+    s+=pptShape(nid(),Math.round(x*EMU),Math.round(y*EMU),Math.round(w*EMU),Math.round(2.58*EMU),"FFFFFF",[["",10,false,"FFFFFF"]],border,"round");
+    s+=pptShape(nid(),Math.round((x+0.14)*EMU),Math.round((y+0.08)*EMU),Math.round((w-0.28)*EMU),Math.round(2.34*EMU),"FFFFFF",paras,"","rect");
+    return s;
+  };
+  let dz=(cats,vals,colors)=>{ let o={c:[],v:[],k:[]}; cats.forEach((c,i)=>{ if(vals[i]>0){ o.c.push(c); o.v.push(vals[i]); o.k.push(colors[i]); } }); if(!o.v.length) o={c:["Tidak Ada Data"],v:[1],k:["D9DEE3"]}; return o; };
+  // ---------- SLIDE 1 ----------
+  SID.v=10;
+  let s1="";
+  s1+=pptShape(1,0,0,12192000,6858000,"FFFFFF",[["",10,false,"FFFFFF"]],"","rect");
+  s1+=pptHeader("1 dari 3  •  Summary per Kategori", hasIcon?"rId8":null);
+  s1+=slideTitle("1 — SUMMARY PER KATEGORI: AUDIT, BCP, GENSET & BACKUP","Semua site dalam filter — bukan sampel. Donut = komposisi, breakdown = angka & site.");
+  let belumTxt=belumIds.slice(0,6).join(", ")+(belumIds.length>6?" +"+(belumIds.length-6)+" lagi":"");
+  let aParas=[["Teraudit "+audit+" ("+pct(audit,total)+"%)",9,true,"E30613","l",0,0],["Belum Audit "+belum+" ("+pct(belum,total)+"%)",9,true,"6B7280","l",0,30],["Belum: "+(belumTxt||"-"),8.5,false,"1F2937","l",0,30],["Audit = BCP + BBT + Enva terisi.",8.5,false,"6B7280","l",0,30]];
+  s1+=s1Panel(0.45,1.62,"A.","SUMMARY TERAUDIT & BELUM","E30613","E5A0A0","rId2",aParas);
+  let bParas=kabAudited.map(r=>[shortKab(r.kab)+" "+r.audit+"/"+r.total+" ("+pct(r.audit,r.total)+"%)",9,false,"1F2937","l",0,10]);
+  if(kabBelumMax) bParas.push(["Belum terbanyak: "+shortKab(kabBelumMax.kab)+" ("+(kabBelumMax.total-kabBelumMax.audit)+")",9,true,"1F2937","l",40,0]);
+  s1+=s1Panel(4.64,1.62,"B.","TERAUDIT BY KABUPATEN","FF6B00","FED7AA","rId3",bParas);
+  let cParas=CLS_ORDER.map(c=>[c+" "+clsMap[c].audit+"/"+clsMap[c].total+" ("+pct(clsMap[c].audit,clsMap[c].total)+"%)",9,false,"1F2937","l",0,10]);
+  cParas.push(["Paling rawan: "+clsRawan.cls+" — "+clsRawan.noBackup+" No Backup",9,true,"1F2937","l",40,0]);
+  s1+=s1Panel(8.83,1.62,"C.","BY CLASS","2563EB","BFDBFE","rId4",cParas);
+  let dParas=[["Ya "+bcpYa+" ("+pct(bcpYa,total)+"%)",9,true,"0B6E4F","l",0,0],["Tidak "+bcpTidak+" ("+pct(bcpTidak,total)+"%)",9,false,"1F2937","l",0,10],["Belum Diisi "+bcpKosong+" ("+pct(bcpKosong,total)+"%)",9,false,"1F2937","l",0,10],["BCP Ya teraudit: "+bcpYaAudit+"/"+bcpYa,8.5,false,"1F2937","l",0,30],["Target: semua site BCP Ya.",8.5,false,"6B7280","l",0,30]];
+  s1+=s1Panel(0.45,4.28,"D.","BY BCP","0B6E4F","A7D8C9","rId5",dParas);
+  let eParas=[["OK "+gCount.ok,9,true,"0B6E4F","l",0,0],["Manual "+gCount.manual,9,false,"1F2937","l",0,10],["Broken "+gCount.broken,9,false,"1F2937","l",0,10],["Hard Broken "+gCount.hbroken,9,false,"1F2937","l",0,10],["Tanpa genset: "+gCount.noGenset,8.5,false,"1F2937","l",0,30],["Rusak total: "+gRusak,8.5,true,"1F2937","l",0,10]];
+  s1+=s1Panel(4.64,4.28,"E.","GENSET","C00018","E5A0A0","rId6",eParas);
+  let fParas=[["Di atas 4 Jam "+bt.gt4,9,true,"0B6E4F","l",0,0],["3-4 Jam "+bt.t34,9,false,"1F2937","l",0,10],["1-2 Jam "+bt.t12,9,false,"1F2937","l",0,10],["No Backup "+bt.nb,9,false,"1F2937","l",0,10],["BBT Belum Ada "+bt.bbt,9,false,"1F2937","l",0,10],["Backup <4 jam: "+backupLt4,8.5,true,"1F2937","l",0,30],["Target: >4 jam.",8.5,false,"6B7280","l",0,10]];
+  s1+=s1Panel(8.83,4.28,"F.","BACKUP TIME","B45309","FDE68A","rId7",fParas);
+  s1+=pptFooter("Semua angka mengikuti filter di dashboard  •  Chart donut native — klik chart di PowerPoint untuk lihat / edit datanya.");
+  let slide1='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+s1+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
+  // ---------- SLIDE 2 ----------
+  SID.v=10;
+  let s2="";
+  s2+=pptShape(1,0,0,12192000,6858000,"FFFFFF",[["",10,false,"FFFFFF"]],"","rect");
+  s2+=pptHeader("2 dari 3  •  Aksi & Support", hasIcon?"rId2":null);
+  s2+=slideTitle("2 — APA YANG HARUS DILAKUKAN & APA YANG BUTUH SUPPORT","7 aksi (A–G). Tiap aksi: yang harus dilakukan + support yang dibutuhkan.");
+  let s2Head=(letter,title,headColor)=>[[letter+"  "+title,10,true,headColor,"l",0,30]];
+  let s2Do=[["YANG HARUS DILAKUKAN",8.5,true,"1F2937","l",0,10]];
+  let s2Sup=(headColor)=>[["BUTUH SUPPORT",8.5,true,headColor,"l",30,10]];
+  s2+=s2Panel(0.45,1.62,3.02,s2Head("A.","UPGRADE DAYA — "+upCount+" SITE • +"+fmt(totalVaGap)+" VA","E30613").concat(s2Do).concat([["• Pesan tarif VA butuh ke PLN (target: "+tarifTxt+").",8.5,false,"1F2937","l",0,10],["• Cek MCB & kabel sesuai tarif baru.",8.5,false,"1F2937","l",0,10],["• Voltase <180V: perbaiki drop tegangan dulu (derating).",8.5,false,"1F2937","l",0,10]]).concat(s2Sup("E30613")).concat([["• Approval & jadwal PLN; material MCB + kabel; teknisi PLN.",8.5,false,"1F2937","l",0,10]]),"E5A0A0");
+  s2+=s2Panel(3.59,1.62,3.02,s2Head("B.","SETTING BCL — "+bclCount+" SITE","FF6B00").concat(s2Do).concat([["• Setting CSU Coeff A = sisa charging ÷ total Ah (0,03-0,15), bukan default 0,15C.",8.5,false,"1F2937","l",0,10],["• AC Limit ON.",8.5,false,"1F2937","l",0,10],["• Uji recovery: PLN OFF 10 mnt → ON, MCB tidak trip.",8.5,false,"1F2937","l",0,10]]).concat(s2Sup("FF6B00")).concat([["• Akses CSU/rectifier; teknisi; downtime singkat. Tanpa biaya.",8.5,false,"1F2937","l",0,10]]),"FED7AA");
+  s2+=s2Panel(6.73,1.62,3.02,s2Head("C.","TAMBAH MODUL — "+rcCount+" SITE • +"+fmt(totalModulKurang)+" MODUL","2563EB").concat(s2Do).concat([["• Ganti modul NOK dulu, lalu tambah sampai modul butuh + 1 cadangan.",8.5,false,"1F2937","l",0,10],["• Pinjam/rotasi modul dari site sehat sementara.",8.5,false,"1F2937","l",0,10]]).concat(s2Sup("2563EB")).concat([["• Stok modul (ZTE); logistik ke site; teknisi.",8.5,false,"1F2937","l",0,10]]),"BFDBFE");
+  s2+=s2Panel(9.87,1.62,3.02,s2Head("D.","TAMBAH BATERAI — "+batTambahList.length+" SITE • +"+fmt(batTambahBanks)+" BANK","0B6E4F").concat(s2Do).concat([["• Tambah bank baterai sampai total Ah ≥ Ah butuh 4 jam.",8.5,false,"1F2937","l",0,10],["• Ah per bank sama dengan bank lama; pasang + uji backup.",8.5,false,"1F2937","l",0,10]]).concat(s2Sup("0B6E4F")).concat([["• Stok bank baterai (Ah sama); logistik; teknisi baterai.",8.5,false,"1F2937","l",0,10]]),"A7D8C9");
+  s2+=s2Panel(0.45,4.28,4.05,s2Head("E.","GANTI BATERAI — "+batGantiList.length+" SITE","7C3AED").concat(s2Do).concat([["• Ganti bank baterai yang sudah tidak ada / tidak berfungsi (bank 0 atau No Backup).",8.5,false,"1F2937","l",0,10],["• Ukur + validasi BBT setelah ganti; uji backup sampai >4 jam.",8.5,false,"1F2937","l",0,10]]).concat(s2Sup("7C3AED")).concat([["• Stok bank baterai; alat ukur BBT; teknisi baterai.",8.5,false,"1F2937","l",0,10]]),"DDD6FE");
+  s2+=s2Panel(4.64,4.28,4.05,s2Head("F.","SETTING LVD — "+lvdList.length+" SITE","B45309").concat(s2Do).concat([["• Set LLVD 46V (lepas beban non-prioritas saat backup).",8.5,false,"1F2937","l",0,10],["• Set BLVD 46V (proteksi baterai dari over-discharge).",8.5,false,"1F2937","l",0,10],["• Uji shed-load saat PLN OFF.",8.5,false,"1F2937","l",0,10]]).concat(s2Sup("B45309")).concat([["• Akses CSU/rectifier; teknisi; downtime singkat. LVD tidak standar: "+lvdNonStd+" site.",8.5,false,"1F2937","l",0,10]]),"FDE68A");
+  s2+=s2Panel(8.83,4.28,4.05,s2Head("G.","GENSET — "+(gRusak+gCount.manual)+" SITE (Rusak "+gRusak+" + Manual "+gCount.manual+")","C00018").concat(s2Do).concat([["• Perbaiki Broken: ATS, aki, BBM, starter; uji auto-start + load test.",8.5,false,"1F2937","l",0,10],["• Manual → Auto + validasi Enva.",8.5,false,"1F2937","l",0,10]]).concat(s2Sup("C00018")).concat([["• Sparepart genset; teknisi genset; genset portable untuk P1; BBM.",8.5,false,"1F2937","l",0,10]]),"E5A0A0");
+  s2+=pptFooter("Aksi A–G mengikuti filter di dashboard  •  Satu site bisa butuh lebih dari 1 aksi  •  Cek per-site di POWER CALC.");
+  let slide2='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+s2+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
+  // ---------- SLIDE 3 ----------
+  SID.v=10;
+  let s3="";
+  s3+=pptShape(1,0,0,12192000,6858000,"FFFFFF",[["",10,false,"FFFFFF"]],"","rect");
+  s3+=pptHeader("3 dari 3  •  Improvement & Availability", hasIcon?"rId2":null);
+  s3+=slideTitle("3 — IMPROVEMENT PER CLASS & PENDUKUNG AVAILABILITY","Naik kelas: tutup gap per class. Availability: site tetap ON saat PLN padam.");
+  s3+=pptShape(nid(),Math.round(0.45*EMU),Math.round(1.62*EMU),Math.round(12.43*EMU),Math.round(0.24*EMU),"FFFFFF",[["NAIK KELAS — IMPROVEMENT PER CLASS",11,true,"E30613","l",0,0]],"","rect");
+  let clsXs=[0.45,3.59,6.73,9.87];
+  CLS_ORDER.forEach((c,ci)=>{
+    let a=clsAgg[c]; let acts=clsAction(a);
+    let paras=[[c.toUpperCase(),10.5,true,clsColor[c],"l",0,30],["STATE: "+a.audit+"/"+a.total+" audit • "+a.noBackup+" No Backup • "+a.gRusak+" genset rusak",8.5,false,"1F2937","l",0,10],["Backup <4 jam: "+a.lt4+" • Butuh: Upgrade "+a.up+" • Modul "+a.rc+" • BCL "+a.bcl,8.5,false,"1F2937","l",0,10],["Baterai: tambah "+a.batTambah+" • ganti "+a.batGanti,8.5,false,"1F2937","l",0,10],["TARGET: "+clsTarget[c],8.5,true,"1F2937","l",40,10],["• "+acts[0],8.5,false,"1F2937","l",0,10],["• "+(acts[1]||"Audit rutin + validasi BBT tiap minggu."),8.5,false,"1F2937","l",0,10]];
+    s3+=pptShape(nid(),Math.round(clsXs[ci]*EMU),Math.round(1.90*EMU),Math.round(3.02*EMU),Math.round(2.30*EMU),"FFFFFF",[["",10,false,"FFFFFF"]],clsColor[c],"round");
+    s3+=pptShape(nid(),Math.round((clsXs[ci]+0.14)*EMU),Math.round(1.98*EMU),Math.round(2.74*EMU),Math.round(2.14*EMU),"FFFFFF",paras,"","rect");
+  });
+  s3+=pptShape(nid(),Math.round(0.45*EMU),Math.round(4.30*EMU),Math.round(12.43*EMU),Math.round(0.24*EMU),"FFFFFF",[["PENDUKUNG AVAILABILITY",11,true,"E30613","l",0,0]],"","rect");
+  let avCards=[
+    ["MONITORING MOTI REAL-TIME","E30613","FED7AA","Pantau backup, BCP & genset tiap hari di dashboard.","Alarm: site baru No Backup langsung masuk P1."],
+    ["PREVENTIVE MAINTENANCE","FF6B00","FED7AA","Audit ulang + validasi BBT & MOTI tiap minggu.","Cek genset auto-start + load test berkala."],
+    ["STOK SPAREPART","2563EB","BFDBFE","Siapkan stok modul, bank baterai & sparepart genset.","Donor baterai hanya Ah sama & donor tetap >4 jam."],
+    ["GENSET STANDBY + SLA","0B6E4F","A7D8C9","Genset standby + BBM penuh untuk site P1.","SLA respon: P1 hari ini, P2 minggu ini, P3 bulan ini."]
+  ];
+  avCards.forEach((card,ci)=>{
+    let paras=[[card[0],10,true,card[1],"l",0,30],[card[3],8.5,false,"1F2937","l",0,10],[card[4],8.5,false,"1F2937","l",0,10]];
+    s3+=pptShape(nid(),Math.round(clsXs[ci]*EMU),Math.round(4.58*EMU),Math.round(3.02*EMU),Math.round(2.28*EMU),"FFFFFF",[["",10,false,"FFFFFF"]],card[2],"round");
+    s3+=pptShape(nid(),Math.round((clsXs[ci]+0.14)*EMU),Math.round(4.66*EMU),Math.round(2.74*EMU),Math.round(2.12*EMU),"FFFFFF",paras,"","rect");
+  });
+  s3+=pptFooter("Availability = site tetap ON saat PLN padam: backup >4 jam + BCP Ya + genset Auto.");
+  let slide3='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'+s3+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
+  // ---------- Charts ----------
+  let chA=dz(["Teraudit","Belum Audit"],[audit,belum],["E30613","D9DEE3"]);
+  let chart1Xml=pptDoughnutChartXml("Teraudit",chA.c,chA.v,chA.k);
+  let chB=dz(kabAudited.map(r=>shortKab(r.kab)),kabAudited.map(r=>r.audit),["E30613","FF6B00","FFB800","0B6E4F","2563EB","7C3AED"]);
+  let chart2Xml=pptDoughnutChartXml("Per Kabupaten",chB.c,chB.v,chB.k);
+  let chC=dz(CLS_ORDER,CLS_ORDER.map(c=>clsMap[c].audit),["E30613","FF6B00","2563EB","8A8D93"]);
+  let chart3Xml=pptDoughnutChartXml("Per Class",chC.c,chC.v,chC.k);
+  let chD=dz(["Ya","Tidak","Belum Diisi"],[bcpYa,bcpTidak,bcpKosong],["0B6E4F","E30613","FFB800"]);
+  let chart4Xml=pptDoughnutChartXml("BCP",chD.c,chD.v,chD.k);
+  let chE=dz(["OK","Manual","Broken","Hard Broken"],[gCount.ok,gCount.manual,gCount.broken,gCount.hbroken],["0B6E4F","FFB800","FF6B00","E30613"]);
+  let chart5Xml=pptDoughnutChartXml("Genset",chE.c,chE.v,chE.k);
+  let chF=dz(["Di atas 4 Jam","3-4 Jam","1-2 Jam","No Backup","BBT Belum Ada"],[bt.gt4,bt.t34,bt.t12,bt.nb,bt.bbt],["0B6E4F","FFB800","FF6B00","E30613","D9DEE3"]);
+  let chart6Xml=pptDoughnutChartXml("Backup Time",chF.c,chF.v,chF.k);
+  // ---------- Packaging ----------
+  let contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/presProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"/><Override PartName="/ppt/viewProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml"/><Override PartName="/ppt/tableStyles.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/slides/slide2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/slides/slide3.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/><Override PartName="/ppt/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/charts/chart2.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/charts/chart3.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/charts/chart4.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/charts/chart5.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/charts/chart6.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>';
+  let rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>';
+  let presentation='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId5"/><p:sldId id="257" r:id="rId6"/><p:sldId id="258" r:id="rId8"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>';
+  let presentationRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps" Target="presProps.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/viewProps" Target="viewProps.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/><Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide3.xml"/><Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles" Target="tableStyles.xml"/></Relationships>';
+  let presProps='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentationPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:presentationPr>';
+  let viewProps='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:viewPr xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" lastView="sldThumbnailView"><p:normalViewPr><p:restoredLeft sz="15620"/><p:restoredTop sz="94660"/></p:normalViewPr><p:gridSpacing cx="76200" cy="76200"/></p:viewPr>';
+  let tableStyles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:tblStyleLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" def="{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"/>';
+  let slideMaster='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMap><a:masterClrMapping/></p:clrMap><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>';
+  let slideMasterRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>';
+  let slideLayout='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1"><p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
+  let slideLayoutRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>';
+  let chartRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
+  let theme='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office Theme"><a:themeElements><a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F497D"/></a:dk2><a:lt2><a:srgbClr val="EEECE1"/></a:lt2><a:accent1><a:srgbClr val="4F81BD"/></a:accent1><a:accent2><a:srgbClr val="C0504D"/></a:accent2><a:accent3><a:srgbClr val="9BBB59"/></a:accent3><a:accent4><a:srgbClr val="8064A2"/></a:accent4><a:accent5><a:srgbClr val="4BACC6"/></a:accent5><a:accent6><a:srgbClr val="F79646"/></a:accent6><a:hlink><a:srgbClr val="0000FF"/></a:hlink><a:folHlink><a:srgbClr val="800080"/></a:folHlink></a:clrScheme><a:fontScheme name="Office"><a:majorFont><a:latin typeface="Calibri"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
+  let core='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>MOTI Live - Report Summary</dc:title><dc:creator>MOTI Live</dc:creator><cp:lastModifiedBy>MOTI Live</cp:lastModifiedBy></cp:coreProperties>';
+  let app='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>MOTI Live</Application><Slides>3</Slides></Properties>';
+  let slide1Rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart2.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart3.xml"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart4.xml"/><Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart5.xml"/><Relationship Id="rId7" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart6.xml"/>'+(hasIcon?'<Relationship Id="rId8" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/>':'')+'</Relationships>';
+  let slide2Rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'+(hasIcon?'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/>':'')+'</Relationships>';
+  let slide3Rels=slide2Rels;
+  let files=[
+    {name:"[Content_Types].xml",data:contentTypes},
+    {name:"_rels/.rels",data:rels},
+    {name:"ppt/presentation.xml",data:presentation},
+    {name:"ppt/_rels/presentation.xml.rels",data:presentationRels},
+    {name:"ppt/presProps.xml",data:presProps},
+    {name:"ppt/viewProps.xml",data:viewProps},
+    {name:"ppt/tableStyles.xml",data:tableStyles},
+    {name:"ppt/slideMasters/slideMaster1.xml",data:slideMaster},
+    {name:"ppt/slideMasters/_rels/slideMaster1.xml.rels",data:slideMasterRels},
+    {name:"ppt/slideLayouts/slideLayout1.xml",data:slideLayout},
+    {name:"ppt/slideLayouts/_rels/slideLayout1.xml.rels",data:slideLayoutRels},
+    {name:"ppt/slides/slide1.xml",data:slide1},
+    {name:"ppt/slides/_rels/slide1.xml.rels",data:slide1Rels},
+    {name:"ppt/slides/slide2.xml",data:slide2},
+    {name:"ppt/slides/_rels/slide2.xml.rels",data:slide2Rels},
+    {name:"ppt/slides/slide3.xml",data:slide3},
+    {name:"ppt/slides/_rels/slide3.xml.rels",data:slide3Rels},
+    {name:"ppt/charts/chart1.xml",data:chart1Xml},
+    {name:"ppt/charts/_rels/chart1.xml.rels",data:chartRels},
+    {name:"ppt/charts/chart2.xml",data:chart2Xml},
+    {name:"ppt/charts/_rels/chart2.xml.rels",data:chartRels},
+    {name:"ppt/charts/chart3.xml",data:chart3Xml},
+    {name:"ppt/charts/_rels/chart3.xml.rels",data:chartRels},
+    {name:"ppt/charts/chart4.xml",data:chart4Xml},
+    {name:"ppt/charts/_rels/chart4.xml.rels",data:chartRels},
+    {name:"ppt/charts/chart5.xml",data:chart5Xml},
+    {name:"ppt/charts/_rels/chart5.xml.rels",data:chartRels},
+    {name:"ppt/charts/chart6.xml",data:chart6Xml},
+    {name:"ppt/charts/_rels/chart6.xml.rels",data:chartRels},
+    {name:"ppt/theme/theme1.xml",data:theme},
+    {name:"docProps/core.xml",data:core},
+    {name:"docProps/app.xml",data:app}
+  ];
+  if(hasIcon) files.splice(files.length-2,0,{name:"ppt/media/image1.png",data:motiIconBytes});
+  let blob=new Blob([pptZip(files)],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"});
+  let url=URL.createObjectURL(blob);
+  let y=new Date().getFullYear(), m=String(new Date().getMonth()+1).padStart(2,"0"), d=String(new Date().getDate()).padStart(2,"0");
+  let a=document.createElement("a"); a.href=url; a.download="MOTI-Report-Summary-"+y+"-"+m+"-"+d+".pptx"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+}catch(err){ alert("Gagal download Report Summary: "+err.message); } }
 
 function aiEsc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function aiAddBot(html){ let box=document.getElementById("aiChat"); if(!box) return; let d=document.createElement("div"); d.className="ai-msg ai-bot"; d.innerHTML=html; box.appendChild(d); box.scrollTop=box.scrollHeight; }
