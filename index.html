@@ -2789,6 +2789,57 @@ function renderPrio(){
   let envaNotValid=filtered.filter(d=>{ try{ return gensetStatusOf(d.id)==="Auto (Enva Not Valid)"; }catch(e){ return false; } });
   pushIssue("Genset Enva Not Valid", envaNotValid.length, "Genset Auto tapi Enva belum valid.", "Cek sensor / komunikasi Enva, minta validasi ulang.", envaNotValid);
 
+  /* ===== POWER: Upgrade Daya / Add Module / Setting BCL — rumus sama persis dengan POWER CALC (ZTE B6-B77) & REPORT SUMMARY ===== */
+  let _powerHitung=0, _upSites=[], _rcSites=[], _bclSites=[];
+  let _upRec=[], _rcRec=[], _bclRec=[];
+  filtered.filter(d=>d.audit).forEach(d=>{
+    try{
+      let M=(typeof RAW!=="undefined"&&RAW.MOTI)?(RAW.MOTI[d.id]||{}):{};
+      let S=(typeof RAW!=="undefined"&&RAW.SITELIST)?(RAW.SITELIST[d.id]||{}):{};
+      let load=pcRawFirst(M,"Rect1 Load Current"); if(load==null) load=pcRawFirst(M,"Rect2 Load Current"); if(load==null) load=0;
+      if(!(load>0)) return;
+      let llvdLoad=pcRawFirst(M,"Rect1 LLVD Load"); if(llvdLoad==null) llvdLoad=0;
+      let ok1=pcRawFirst(M,"Rect1 Modul OK")||0, nok1=pcRawFirst(M,"Rect1 Modul NOK")||0; let modul=ok1+nok1;
+      if(modul===0){ let ok2=pcRawFirst(M,"Rect2 Modul OK")||0, nok2=pcRawFirst(M,"Rect2 Modul NOK")||0; modul=ok2+nok2; }
+      let dayaModul=pcParseModulW(pcRaw(M,"Rect1 Tipe"))||pcParseModulW(pcRaw(M,"Rect2 Tipe"))||3000;
+      let plnRaw=pcRaw(S,"Daya PLN"); let pln=pcParseNum(plnRaw); if(pln==null) pln=pcRawFirst(M,"Daya MainPower"); if(pln==null) pln=0; if(/kVA/i.test(String(plnRaw))&&pln<1000) pln=pln*1000;
+      if(!(pln>0)||!(modul>0)) return;
+      let voltLow=pcRawFirst(M,"Tegangan Phasa"); if(voltLow==null) voltLow=pcRawFirst(M,"Tegangan R-S-T terhadap N"); if(voltLow==null||voltLow<100||voltLow>300) voltLow=185;
+      let floatV=pcRawFirst(M,"Rect1 Bus Voltage"); if(floatV==null||floatV<40||floatV>60) floatV=53.5;
+      let eff=pcRawFirst(M,"Efisiensi"); if(eff==null||eff<=0||eff>100) eff=94;
+      let pf=pcRawFirst(M,"Power Factor"); if(pf==null||pf<=0||pf>1) pf=0.9;
+      let bank=pcRawFirst(M,"Rect1 Battery OK"); if(bank==null) bank=0;
+      let llvdSet=pcRawFirst(M,"Rect1 LVD Non Prio"); if(llvdSet==null) llvdSet=46;
+      let blvdSet=pcRawFirst(M,"Rect1 LVD Prio"); if(blvdSet==null) blvdSet=46;
+      let target=4, ah=100, sohF=0.95, effF=eff/100;
+      let loadBlvd=Math.max(0,load-llvdLoad); let totalAh=bank*ah;
+      let derating=voltLow>=180?1:Math.max(0.4,(voltLow-100)/80);
+      let dod=Math.min(0.90,Math.max(0.50,0.72+(46-blvdSet)*0.05));
+      let butuhAh=(sohF*dod>0)?(llvdSet<=blvdSet?(target*load)/(sohF*dod):((target*0.82*load)+(target*0.18*loadBlvd))/(sohF*dod)):0;
+      let chargeIdeal=Math.max(totalAh,butuhAh)*0.16;
+      let modulButuh=(dayaModul*derating>0)?pcCeil(((load+chargeIdeal)*floatV)/(dayaModul*derating)+1):0;
+      let modulKurang=Math.max(0,modulButuh-modul);
+      let vaButuh=(effF>0&&pf>0&&voltLow>0)?(((load+chargeIdeal)*floatV)/(effF*pf))*(220/voltLow):0;
+      _powerHitung++;
+      if(vaButuh>pln){ _upSites.push(d); _upRec.push({d:d,vaGap:vaButuh-pln}); }
+      if(modulKurang>0){ _rcSites.push(d); _rcRec.push({d:d,modulKurang:modulKurang}); }
+      /* Setting BCL: BCL default 0.15C kebesaran kalau sisa charging / total Ah < 0.15.
+         Sama artinya Load + charging maks (TotalAh x 0.15) > Max DC PLN -> MCB rawan trip saat PLN kembali ON. */
+      if(totalAh>0){
+        let dayaAktifAktual=(pln*voltLow*pf)/220;
+        let maxDcPln=floatV?(dayaAktifAktual*effF)/floatV:0;
+        let sisaAvg=maxDcPln-load;
+        let coeffA=Math.min(0.15,Math.max(0.03,Math.round((sisaAvg/totalAh)*100)/100));
+        if(coeffA<0.15){ _bclSites.push(d); _bclRec.push({d:d,coeffA:coeffA}); }
+      }
+    }catch(e){}
+  });
+  _upRec.sort((a,b)=>b.vaGap-a.vaGap); _rcRec.sort((a,b)=>b.modulKurang-a.modulKurang); _bclRec.sort((a,b)=>a.coeffA-b.coeffA);
+  let _upSorted=_upRec.map(r=>r.d), _rcSorted=_rcRec.map(r=>r.d), _bclSorted=_bclRec.map(r=>r.d);
+  pushIssue("Perlu Upgrade Daya", _upSorted.length, "VA butuh (Load + charging ideal, koreksi tegangan) melebihi Daya PLN terpasang — MCB rawan trip saat PLN kembali ON. Dari "+_powerHitung+" site terhitung power.", "Ajukan upgrade daya ke tarif VA butuh (cek di POWER CALC), cek MCB & kabel.", _upSorted);
+  pushIssue("Perlu Add Module", _rcSorted.length, "Modul terpasang kurang dari modul butuh (Load + charging ideal + 1 cadangan) — rectifier tanpa cadangan. Dari "+_powerHitung+" site terhitung power.", "Tambah modul sesuai kekurangan, ganti Modul NOK dulu.", _rcSorted);
+  pushIssue("Perlu Setting BCL", _bclSorted.length, "BCL default 0.15C kebesaran — sisa charging / total Ah < 0.15, charging maks saat recovery melebihi Max DC PLN. Dari "+_powerHitung+" site terhitung power.", "Setting BCL di CSU ke Coeff A (lihat POWER CALC), aktifkan AC Limit, uji recovery.", _bclSorted);
+
   issues.sort((a,b)=>b.count-a.count);
   let issEl=document.getElementById("prioIssues");
   if(issEl){
