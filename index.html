@@ -2557,53 +2557,75 @@ function latestMotiTanggal(siteId, fallbackRaw){
   return "—";
 }
 
-// Donut beban rectifier: Load saat ini (merah) vs Sisa kapasitas (hijau).
-// Kapasitas maks (A) = Modul OK x Daya Modul (W) / Bus Voltage (V) — selaras POWER CALC.
-function rectLoadDonutHTML(M,B,n){
-  let tipe=getRaw(M,"Rect"+n+" Tipe");
+// Chart MENDATAR beban rectifier vs Daya PLN terpasang & kapasitas modul.
+// Rumus selaras POWER CALC (B33-B42) + replika PPT per site:
+//   maxPln (A)   = (DayaPLN x voltLow x PF / 220) x Eff / floatV
+//   maxModul (A) = ModulOK x DayaModul x derating / floatV
+//   derating     = voltLow>=180 ? 1 : max(0.4,(voltLow-100)/80)
+//   sisa rectifier ini = min(maxModul - loadIni, maxPln - totalLoadSemuaRectifier)
+// Kapasitas PLN adalah kapasitas TOTAL site, jadi headroom PLN dikurangi
+// load semua rectifier, bukan hanya rectifier ini.
+function rectLoadBarHTML(M,B,S,n){
+  let getL=(i)=>{ let v=pcRawFirst(M,"Rect"+i+" Load Current"); if(v==null) v=pcRawFirst(B,"Rect"+i+" Load Current"); return v||0; };
+  let loads=[1,2,3].map(getL);
+  let load=loads[n-1];
+  let totalLoad=loads[0]+loads[1]+loads[2];
+  let tipe=pcRaw(M,"Rect"+n+" Tipe");
   let modulW=pcParseModulW(tipe);
-  let ok=pcParseNum(getRaw(M,"Rect"+n+" Modul OK"))||0;
-  let load=pcParseNum(getRaw(M,"Rect"+n+" Load Current"));
-  if(load==null) load=pcParseNum(getRaw(B,"Rect"+n+" Load Current"));
-  let volt=pcParseNum(getRaw(M,"Rect"+n+" Bus Voltage"))||pcParseNum(getRaw(M,"Rect1 Bus Voltage"))||54;
-  let hasAny=(tipe&&tipe!=="—")||ok>0||load!=null;
+  let ok=pcRawFirst(M,"Rect"+n+" Modul OK")||0;
+  let floatV=pcRawFirst(M,"Rect"+n+" Bus Voltage");
+  if(floatV==null) floatV=pcRawFirst(M,"Rect1 Bus Voltage");
+  if(floatV==null||floatV<40||floatV>60) floatV=53.5;
+  let hasAny=(tipe&&tipe!=="—")||ok>0||load>0||totalLoad>0;
   if(!hasAny) return "";
-  if(!modulW||!ok||!volt||load==null||load<0) return `<p class="small" style="color:#888;margin:6px 0 0">Donut beban tidak dapat dihitung — tipe modul / modul OK / load belum terisi.</p>`;
-  let max=(ok*modulW)/volt;
-  let sisa=Math.max(0,max-load);
-  let pct=max>0?Math.min(100,load/max*100):0;
-  let over=load>max;
-  let C=2*Math.PI*40;
-  let usedLen=Math.min(C, C*(max>0?load/max:0));
+  let plnRaw=pcRaw(S,"Daya PLN");
+  let pln=pcParseNum(plnRaw);
+  if(pln==null) pln=pcRawFirst(M,"Daya MainPower");
+  if(pln!=null&&/kVA/i.test(String(plnRaw))&&pln<1000) pln=pln*1000;
+  let voltLow=pcRawFirst(M,"Tegangan Phasa");
+  if(voltLow==null) voltLow=pcRawFirst(M,"Tegangan R-S-T terhadap N");
+  let voltLowDef=(voltLow==null||voltLow<100||voltLow>300);
+  if(voltLowDef) voltLow=185;
+  let eff=pcRawFirst(M,"Efisiensi"); if(eff==null||eff<=0||eff>100) eff=94;
+  let pf=pcRawFirst(M,"Power Factor"); if(pf==null||pf<=0||pf>1) pf=0.9;
+  let derating=voltLow>=180?1:Math.max(0.4,(voltLow-100)/80);
+  let maxPln=(pln!=null&&pln>0)?((pln*voltLow*pf)/220*(eff/100))/floatV:null;
+  let maxModul=(modulW&&ok)?(ok*modulW*derating)/floatV:null;
+  if(maxPln==null&&maxModul==null) return `<p class="small" style="color:#888;margin:6px 0 0">Perbandingan beban tidak dapat dihitung — Daya PLN / tipe modul belum terisi.</p>`;
   let fmt=(v)=>{ let r=Math.round(v*10)/10; return (r%1===0?String(r|0):String(r)); };
-  return `<div style="display:flex;gap:14px;align-items:center;margin:8px 0 2px">
-    <div style="position:relative;width:120px;height:120px;flex:0 0 120px">
-      <svg width="120" height="120" viewBox="0 0 120 120">
-        <circle cx="60" cy="60" r="40" fill="none" stroke="#16A34A" stroke-width="18"/>
-        <circle cx="60" cy="60" r="40" fill="none" stroke="${over?"#B91C1C":"#C00018"}" stroke-width="18" stroke-dasharray="${usedLen.toFixed(1)} ${(C-usedLen).toFixed(1)}" transform="rotate(-90 60 60)"/>
-      </svg>
-      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
-        <b style="font-size:19px;color:${over?"#B91C1C":"#111"}">${fmt(sisa)} A</b>
-        <span style="font-size:10px;color:#888">sisa beban</span>
-      </div>
-    </div>
-    <div style="font-size:12.5px;line-height:1.55">
-      <div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#C00018;margin-right:6px"></span>Load saat ini: <b>${fmt(load)} A</b> (${fmt(pct)}%)</div>
-      <div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#16A34A;margin-right:6px"></span>Sisa kapasitas: <b>${fmt(sisa)} A</b></div>
-      <div class="small" style="color:#666">Kapasitas maks: <b>${fmt(max)} A</b> = ${ok} modul OK &times; ${fmt(modulW)} W &divide; ${fmt(volt)} V</div>
-      ${over?`<div style="color:#B91C1C"><b>OVERLOAD</b> — load melebihi kapasitas ${fmt(max)} A</div>`:""}
-    </div>
-  </div>`;
+  let fmt2=(v)=>{ let s=(Math.round(v*100)/100).toFixed(2); return s.replace(/0+$/,"").replace(/\.$/,""); };
+  let fmtVA=(v)=>Math.round(v).toLocaleString("id-ID");
+  let scale=Math.max(load, maxPln||0, maxModul||0, 1);
+  let bar=(label,color,val)=>{ let w=Math.max(0,Math.min(100,val/scale*100)); return `<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;line-height:1.4"><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color};margin-right:6px"></span>${label}</span><b style="white-space:nowrap">${fmt(val)} A</b></div><div style="height:14px;background:#F1F5F9;border-radius:7px;overflow:hidden;margin-top:3px"><div style="width:${w.toFixed(1)}%;height:100%;background:${color};border-radius:7px"></div></div></div>`; };
+  let html=`<div style="margin:8px 0 2px">`;
+  html+=bar("Load saat ini — Rectifier "+n,"#C00018",load);
+  if(maxPln!=null) html+=bar("Maks. dari Daya PLN terpasang (total site)","#2563EB",maxPln);
+  if(maxModul!=null) html+=bar("Maks. dari modul rectifier ini","#16A34A",maxModul);
+  let sisaModul=maxModul!=null?maxModul-load:Infinity;
+  let sisaPln=maxPln!=null?maxPln-totalLoad:Infinity;
+  let sisa=Math.min(sisaModul,sisaPln);
+  let pembatas=(sisaPln<sisaModul)?"Daya PLN":(sisaModul<sisaPln)?"Modul rectifier":"Daya PLN & Modul (sama)";
+  let overModul=maxModul!=null&&load>maxModul;
+  let overPln=maxPln!=null&&totalLoad>maxPln;
+  if(overModul||overPln){
+    html+=`<div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;padding:9px 11px;font-size:12.5px;line-height:1.5;color:#991B1B"><b>OVERLOAD</b> — `+(overModul?`load rectifier ini (${fmt(load)} A) melebihi kapasitas modul (${fmt(maxModul)} A). `:"")+(overPln?`total load site (${fmt(totalLoad)} A) melebihi maks. suplai PLN (${fmt(maxPln)} A).`:"")+`</div>`;
+  } else {
+    html+=`<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:9px 11px;font-size:12.5px;line-height:1.5">Masih bisa tambah beban di rectifier ini: <b>${fmt(sisa)} A</b> <span style="color:#666">(pembatas: ${pembatas})</span>${sisaPln<sisaModul?`<br><span style="color:#92400E">PLN terpasang yang membatasi — tambah modul saja tidak cukup, perlu upgrade daya PLN.</span>`:""}${sisaModul<sisaPln?`<br><span style="color:#92400E">Modul yang membatasi — tambah modul OK / modul lebih besar.</span>`:""}</div>`;
+  }
+  html+=`<div class="small" style="color:#666;line-height:1.55;margin-top:7px">Total load semua rectifier: <b>${fmt(totalLoad)} A</b>${maxPln!=null?`<br>PLN: ${fmtVA(pln)} VA × ${fmt(voltLow)} V × PF ${fmt2(pf)} ÷ 220 V × Eff ${fmt(eff)}% ÷ ${fmt(floatV)} V = <b>${fmt(maxPln)} A</b>${voltLowDef?" (Tegangan Phasa tidak terisi → pakai 185 V default POWER CALC)":""}`:`<br>Daya PLN belum terisi di SITELIST — bar PLN tidak tampil.`}${maxModul!=null?`<br>Modul: ${ok} OK × ${fmt(modulW)} W × derating ${fmt2(derating)} ÷ ${fmt(floatV)} V = <b>${fmt(maxModul)} A</b>`:`<br>Tipe modul / Modul OK belum terisi — bar modul tidak tampil.`}<br>Sisa dihitung terhadap pembatas terkecil; headroom PLN dikurangi total load semua rectifier karena PLN dipakai bersama.</div>`;
+  html+=`</div>`;
+  return html;
 }
+
 function openD(id){let d=enriched().find(x=>x.id===id);if(!d)return;let S=RAW.SITELIST[id]||{},M=RAW.MOTI[id]||{},B=RAW.BBT[id]||{};let g=(raw,...names)=>getRaw(raw,...names);let sec=(t,rows)=>`<h4>${t}</h4><table>${rows.map(([k,v])=>`<tr><td style="width:38%;color:#555">${k}</td><td><b>${valOrDash(v)}</b></td></tr>`).join("")}</table>`;
   let warn=(!d.audit?`<p style="background:#fff3b0;padding:10px;border-radius:8px"><b>Belum Audit</b> — tidak ada di MOTI.</p>`:"")+(d.bcp==="Belum Diisi"?`<p style="background:#fff3b0;padding:10px;border-radius:8px"><b>BCP Belum Diisi</b> — kolom BCP di SITELIST masih kosong. Isi Ya / Tidak di SITELIST.</p>`:"")+((!B||!Object.keys(B).length)?`<p style="background:#fff3b0;padding:10px;border-radius:8px"><b>Belum Ada Data BBT</b></p>`:"");
   let catatan=g(M,"Catatan")!=="—"?g(M,"Catatan"):"";let remark=g(S,"Remark")!=="—"?g(S,"Remark"):"";
   mTitle.textContent=d.id+" — "+d.name;
   mBody.innerHTML=warn
   +sec("A. Identitas Site",[["Site ID",d.id],["Site Name",d.name],["Class",d.cls],["Kabupaten",d.kab],["BCP",d.bcp],["PIC TE",(d.te&&d.te.length?d.te.join(", "):"—")],["PIC MBP",(d.mbp&&d.mbp.length?d.mbp.join(", "):"—")],["Cluster",g(M,"Cluster")],["Input By",g(M,"Input By")],["Jumlah Rectifier",g(M,"Jumlah Rectifier")]])
-  +sec("B. Rectifier 1",[["Tipe",g(M,"Rect1 Tipe")],["Modul OK / NOK",g(M,"Rect1 Modul OK")+" / "+g(M,"Rect1 Modul NOK")],["Load Current",g(M,"Rect1 Load Current")],["Load Current",g(B,"Rect1 Load Current")],["Work Mode",g(M,"Rect1 Work Mode")],["Bus Voltage",g(M,"Rect1 Bus Voltage")],["LVD Prio / Non Prio",g(M,"Rect1 LVD Prio")+" / "+g(M,"Rect1 LVD Non Prio")],["BBT",(d.audit?(d.b1jam+" jam • "+d.b1):"—")],["Cap / Coef",g(B,"Rect1 Cap")+" / "+g(B,"Rec1 Cap Coef")]])+rectLoadDonutHTML(M,B,1)
-  +sec("C. Rectifier 2",[["Tipe",g(M,"Rect2 Tipe")],["Modul OK / NOK",g(M,"Rect2 Modul OK")+" / "+g(M,"Rect2 Modul NOK")],["Load Current",g(M,"Rect2 Load Current")],["Load Current",g(B,"Rect2 Load Current")],["Work Mode",g(M,"Rect2 Work Mode")],["Bus Voltage",g(M,"Rect2 Bus Voltage")],["BBT",(d.audit?(d.b2jam+" jam • "+d.b2):"—")],["Cap",g(B,"Rect2 Cap")]])+rectLoadDonutHTML(M,B,2)
-  +sec("D. Rectifier 3",[["Tipe",g(M,"Rect3 Tipe")],["Battery OK / NOK",g(M,"Rect3 Battery OK")+" / "+g(M,"Rect3 Battery NOK")],["Modul OK / NOK",g(M,"Rect3 Modul OK")+" / "+g(M,"Rect3 Modul NOK")],["Load Current",g(M,"Rect3 Load Current")],["Work Mode",g(M,"Rect3 Work Mode")]])+rectLoadDonutHTML(M,B,3)
+  +sec("B. Rectifier 1",[["Tipe",g(M,"Rect1 Tipe")],["Modul OK / NOK",g(M,"Rect1 Modul OK")+" / "+g(M,"Rect1 Modul NOK")],["Load Current",g(M,"Rect1 Load Current")],["Load Current",g(B,"Rect1 Load Current")],["Work Mode",g(M,"Rect1 Work Mode")],["Bus Voltage",g(M,"Rect1 Bus Voltage")],["LVD Prio / Non Prio",g(M,"Rect1 LVD Prio")+" / "+g(M,"Rect1 LVD Non Prio")],["BBT",(d.audit?(d.b1jam+" jam • "+d.b1):"—")],["Cap / Coef",g(B,"Rect1 Cap")+" / "+g(B,"Rec1 Cap Coef")]])+rectLoadBarHTML(M,B,S,1)
+  +sec("C. Rectifier 2",[["Tipe",g(M,"Rect2 Tipe")],["Modul OK / NOK",g(M,"Rect2 Modul OK")+" / "+g(M,"Rect2 Modul NOK")],["Load Current",g(M,"Rect2 Load Current")],["Load Current",g(B,"Rect2 Load Current")],["Work Mode",g(M,"Rect2 Work Mode")],["Bus Voltage",g(M,"Rect2 Bus Voltage")],["BBT",(d.audit?(d.b2jam+" jam • "+d.b2):"—")],["Cap",g(B,"Rect2 Cap")]])+rectLoadBarHTML(M,B,S,2)
+  +sec("D. Rectifier 3",[["Tipe",g(M,"Rect3 Tipe")],["Battery OK / NOK",g(M,"Rect3 Battery OK")+" / "+g(M,"Rect3 Battery NOK")],["Modul OK / NOK",g(M,"Rect3 Modul OK")+" / "+g(M,"Rect3 Modul NOK")],["Load Current",g(M,"Rect3 Load Current")],["Work Mode",g(M,"Rect3 Work Mode")]])+rectLoadBarHTML(M,B,S,3)
   +sec("E. Baterai",[["Rect1 Battery OK / NOK",g(M,"Rect1 Battery OK")+" / "+g(M,"Rect1 Battery NOK")],["Rect1 Jenis Batt OK / NOK",g(M,"Rect1 Jenis Batt OK")+" / "+g(M,"Rect1 Jenis Batt NOK")],["Rect1 Battery Config",g(M,"Rect1 Battery Config")],["Rect1 B1 / B2 / B3 / B4",g(M,"Rect1 B1")+" / "+g(M,"Rect1 B2")+" / "+g(M,"Rect1 B3")+" / "+g(M,"Rect1 B4")],["Total Cap Batt 1",g(M,"Total Cap Batt 1")],["Type Battery 1",g(S,"Type Battery1")],["Jumlah Batt 1 / NOK",g(S,"Jumlah Batt 1")+" / "+g(S,"Jumlah Batt NOK 1")],["Rect2 Battery OK / NOK",g(M,"Rect2 Battery OK")+" / "+g(M,"Rect2 Battery NOK")],["Rect2 Jenis Batt OK / NOK",g(M,"Rect2 Jenis Batt OK")+" / "+g(M,"Rect2 Jenis Batt NOK")],["Total Cap Batt 2",g(M,"Total Cap Batt 2")],["Type Battery 2",g(S,"Type Battery 2")],["Jumlah Batt 2",g(S,"Jumlah Batt 2")],["Estimasi Backup 1 / 2",g(M,"Estimasi Backup1")+" / "+g(M,"Estimasi Backup 2")],["Rect1 Batt OK",g(B,"Rect1 Batt OK")],["Recti2 Batt OK",g(B,"Recti2 Batt OK")]])
   +sec("F. PLN / Mainpower",[["Tipe Mainpower",g(M,"Tipe Mainpower")],["Daya MainPower",g(M,"Daya MainPower")],["Daya PLN",g(S,"Daya PLN")],["Jumlah Phasa",g(M,"Jumlah Phasa")],["Tegangan R-S-T ke N",g(M,"Tegangan R-S-T terhadap N")],["Tegangan Phasa",g(M,"Tegangan Phasa")],["Arus R-S-T",g(M,"rus R-S-T")],["Tegangan G-N",g(M,"Tegangan G-N")],["Ada ACPDB",g(M,"Ada ACPDB")],["ACPDB Tegangan",g(M,"ACPDBTeganganR-S-TterhadapN")],["ID Pelanggan",g(S,"ID Pelanggan")],["Main Fail",g(M,"Main Fail")]])
   +sec("G. Genset",[["Ada Genset",g(M,"Ada Genset")],["Jumlah Genset",g(M,"Jumlah Genset")],["Genset Running",g(M,"Genset Running")],["Type Genset",g(S,"Type Genset")],["Kapasitas Genset",g(S,"Kapasitas Genset")],["Genset #1 Tipe",g(M,"GENSET #1 Jenis/Tipe/Merek")],["Genset #1 Kapasitas",g(M,"GENSET #1 Kapasitas (kVA)")],["Genset #1 Kondisi",g(M,"GENSET #1 Kondisi")],["Genset #1 Tegangan Phase-N (R-N / S-N / T-N)",gensetPhaseNBy(M,1)],["Genset #1 Running Mode",g(M,"GENSET #1 Running Mode")],["Genset #1 Kerusakan",g(M,"GENSET #1 Kerusakan/ATS")],["Genset #2 Tipe",g(M,"GENSET #2 Jenis/Tipe/Merek")],["Genset #2 Kapasitas",g(M,"GENSET #2 Kapasitas (kVA)")],["Genset #2 Kondisi",g(M,"GENSET #2 Kondisi")],["Genset #2 Tegangan Phase-N (R-N / S-N / T-N)",gensetPhaseNBy(M,2)],["Genset #3 Tipe",g(M,"GENSET #3 Jenis/Tipe/Merek")],["Genset #3 Tegangan Phase-N (R-N / S-N / T-N)",gensetPhaseNBy(M,3)]])
