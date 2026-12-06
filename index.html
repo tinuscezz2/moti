@@ -616,7 +616,7 @@ html[data-theme="dark"] #motiRightTab{ border-color:#7A0018; }
 <div id="rankDailyDetail" class="rank-detail" style="display:none"><h3 id="rankDailyDetailTitle" style="margin:0 0 8px"></h3><div id="rankDailyDetailBody" style="overflow:auto"></div><button type="button" class="sec" onclick="document.getElementById('rankDailyDetail').style.display='none'">Tutup Detail</button></div>
 </div>
 <div id="rankDetail" class="rank-detail" style="display:none"><h3 id="rankDetailTitle" style="margin:0 0 8px"></h3><div id="rankDetailBody" style="overflow:auto"></div><button type="button" class="sec" onclick="document.getElementById('rankDetail').style.display='none'">Tutup Detail</button></div>
-<div class="rank-table"><table><thead><tr><th>Rank</th><th style="text-align:left">Nama</th><th>Role</th><th>Site ID Unik<br>Teraudit</th><th>Baris MOTI</th><th>Duplikat<br>(tidak dihitung)</th><th>&gt;4 Jam</th><th>3–4 Jam</th><th>1–2 Jam</th><th>Tidak Ada</th></tr></thead><tbody id="rankBody"></tbody></table></div>
+<div class="rank-table"><table><thead><tr><th>Rank</th><th style="text-align:left">Nama</th><th>Role</th><th>Site ID Unik<br>Teraudit</th><th>&gt;4 Jam</th><th>3–4 Jam</th><th>1–2 Jam</th><th>Tidak Ada</th></tr></thead><tbody id="rankBody"></tbody></table></div>
 <button type="button" class="sec" onclick="switchView('home')">← Kembali ke Dashboard (HOME)</button></div>
 </div>
 
@@ -1134,7 +1134,7 @@ function showRankDetail(name){
       let d=byId.get(String(sid)); let esc=v=>String(v==null?"":v).replace(/</g,"&lt;").replace(/>/g,"&gt;");
       let nm=d?d.name:"—", cls=d?d.cls:"—", kab=d?d.kab:"—", b1=d?d.b1:"Belum Ada Data BBT";
       return "<tr><td><a href='#' onclick=\"openD('"+esc(sid)+"');return false\"><b>"+esc(sid)+"</b></a></td><td>"+esc(nm)+"</td><td>"+esc(cls)+"</td><td>"+esc(kab)+"</td><td>"+esc(b1)+"</td></tr>";
-    }).join("")+"</tbody></table></div><p class='small' style='margin-top:8px'>Total baris MOTI untuk "+escAll(e.name)+": "+e.raw+" baris • Duplikat: "+e.dup+" baris (Site ID yang sama muncul lebih dari 1x, hanya dihitung 1x).</p>";
+    }).join("")+"</tbody></table></div>";
   }
   wrap.style.display="block";
   wrap.scrollIntoView({behavior:"smooth",block:"nearest"});
@@ -1149,7 +1149,7 @@ function renderRankTeam(){
   if(!list.length){
     if(chart) chart.innerHTML="<p class='small' style='text-align:center;padding:12px'>Belum ada nama di sheet MOTI pada rentang Timestamp ini — coba ubah filter tanggal di Input Harian atau pastikan ada kolom <b>Input By</b> / Nama / Auditor di sheet MOTI dan sudah terisi.</p>";
     if(pod) pod.innerHTML="";
-    body.innerHTML="<tr><td colspan=\"10\" style=\"text-align:center;padding:20px\">Belum ada data Rank Team.</td></tr>";
+    body.innerHTML="<tr><td colspan=\"8\" style=\"text-align:center;padding:20px\">Belum ada data Rank Team.</td></tr>";
 
     return;
   }
@@ -1177,7 +1177,7 @@ function renderRankTeam(){
     let escN=String(e.name).replace(/</g,"&lt;").replace(/'/g,"\\'");
     let role=getUserRole(e.rawName||e.name)||(window._rankMode==="LEGACY"?(e.role||""):"");
     let roleTxt=role?String(role).replace(/</g,"&lt;"):"Tanpa Role";
-    return "<tr><td><b>#"+(i+1)+"</b></td><td class=\"name\" onclick=\"rankTeamGo('"+escN+"')\">"+String(e.name).replace(/</g,"&lt;")+"</td><td><span class=\"role-badge\">"+roleTxt+"</span></td><td><b>"+e.unique+"</b></td><td>"+e.raw+"</td><td>"+e.dup+"</td><td>"+e.good+"</td><td>"+e.mid+"</td><td>"+e.low+"</td><td>"+e.none+"</td></tr>";
+    return "<tr><td><b>#"+(i+1)+"</b></td><td class=\"name\" onclick=\"rankTeamGo('"+escN+"')\">"+String(e.name).replace(/</g,"&lt;")+"</td><td><span class=\"role-badge\">"+roleTxt+"</span></td><td><b>"+e.unique+"</b></td><td>"+e.good+"</td><td>"+e.mid+"</td><td>"+e.low+"</td><td>"+e.none+"</td></tr>";
   }).join("");
 }
 async function loadLive(){
