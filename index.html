@@ -2556,15 +2556,54 @@ function latestMotiTanggal(siteId, fallbackRaw){
   if(fallbackRaw){ let v=""; for(let k of Object.keys(fallbackRaw)){ if(String(k||"").trim().toLowerCase()==="tanggal"){ v=String(fallbackRaw[k]||"").trim(); break; } } if(v) return v; }
   return "—";
 }
+
+// Donut beban rectifier: Load saat ini (merah) vs Sisa kapasitas (hijau).
+// Kapasitas maks (A) = Modul OK x Daya Modul (W) / Bus Voltage (V) — selaras POWER CALC.
+function rectLoadDonutHTML(M,B,n){
+  let tipe=getRaw(M,"Rect"+n+" Tipe");
+  let modulW=pcParseModulW(tipe);
+  let ok=pcParseNum(getRaw(M,"Rect"+n+" Modul OK"))||0;
+  let load=pcParseNum(getRaw(M,"Rect"+n+" Load Current"));
+  if(load==null) load=pcParseNum(getRaw(B,"Rect"+n+" Load Current"));
+  let volt=pcParseNum(getRaw(M,"Rect"+n+" Bus Voltage"))||pcParseNum(getRaw(M,"Rect1 Bus Voltage"))||54;
+  let hasAny=(tipe&&tipe!=="—")||ok>0||load!=null;
+  if(!hasAny) return "";
+  if(!modulW||!ok||!volt||load==null||load<0) return `<p class="small" style="color:#888;margin:6px 0 0">Donut beban tidak dapat dihitung — tipe modul / modul OK / load belum terisi.</p>`;
+  let max=(ok*modulW)/volt;
+  let sisa=Math.max(0,max-load);
+  let pct=max>0?Math.min(100,load/max*100):0;
+  let over=load>max;
+  let C=2*Math.PI*40;
+  let usedLen=Math.min(C, C*(max>0?load/max:0));
+  let fmt=(v)=>{ let r=Math.round(v*10)/10; return (r%1===0?String(r|0):String(r)); };
+  return `<div style="display:flex;gap:14px;align-items:center;margin:8px 0 2px">
+    <div style="position:relative;width:120px;height:120px;flex:0 0 120px">
+      <svg width="120" height="120" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="40" fill="none" stroke="#16A34A" stroke-width="18"/>
+        <circle cx="60" cy="60" r="40" fill="none" stroke="${over?"#B91C1C":"#C00018"}" stroke-width="18" stroke-dasharray="${usedLen.toFixed(1)} ${(C-usedLen).toFixed(1)}" transform="rotate(-90 60 60)"/>
+      </svg>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
+        <b style="font-size:19px;color:${over?"#B91C1C":"#111"}">${fmt(sisa)} A</b>
+        <span style="font-size:10px;color:#888">sisa beban</span>
+      </div>
+    </div>
+    <div style="font-size:12.5px;line-height:1.55">
+      <div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#C00018;margin-right:6px"></span>Load saat ini: <b>${fmt(load)} A</b> (${fmt(pct)}%)</div>
+      <div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#16A34A;margin-right:6px"></span>Sisa kapasitas: <b>${fmt(sisa)} A</b></div>
+      <div class="small" style="color:#666">Kapasitas maks: <b>${fmt(max)} A</b> = ${ok} modul OK &times; ${fmt(modulW)} W &divide; ${fmt(volt)} V</div>
+      ${over?`<div style="color:#B91C1C"><b>OVERLOAD</b> — load melebihi kapasitas ${fmt(max)} A</div>`:""}
+    </div>
+  </div>`;
+}
 function openD(id){let d=enriched().find(x=>x.id===id);if(!d)return;let S=RAW.SITELIST[id]||{},M=RAW.MOTI[id]||{},B=RAW.BBT[id]||{};let g=(raw,...names)=>getRaw(raw,...names);let sec=(t,rows)=>`<h4>${t}</h4><table>${rows.map(([k,v])=>`<tr><td style="width:38%;color:#555">${k}</td><td><b>${valOrDash(v)}</b></td></tr>`).join("")}</table>`;
   let warn=(!d.audit?`<p style="background:#fff3b0;padding:10px;border-radius:8px"><b>Belum Audit</b> — tidak ada di MOTI.</p>`:"")+(d.bcp==="Belum Diisi"?`<p style="background:#fff3b0;padding:10px;border-radius:8px"><b>BCP Belum Diisi</b> — kolom BCP di SITELIST masih kosong. Isi Ya / Tidak di SITELIST.</p>`:"")+((!B||!Object.keys(B).length)?`<p style="background:#fff3b0;padding:10px;border-radius:8px"><b>Belum Ada Data BBT</b></p>`:"");
   let catatan=g(M,"Catatan")!=="—"?g(M,"Catatan"):"";let remark=g(S,"Remark")!=="—"?g(S,"Remark"):"";
   mTitle.textContent=d.id+" — "+d.name;
   mBody.innerHTML=warn
   +sec("A. Identitas Site",[["Site ID",d.id],["Site Name",d.name],["Class",d.cls],["Kabupaten",d.kab],["BCP",d.bcp],["PIC TE",(d.te&&d.te.length?d.te.join(", "):"—")],["PIC MBP",(d.mbp&&d.mbp.length?d.mbp.join(", "):"—")],["Cluster",g(M,"Cluster")],["Input By",g(M,"Input By")],["Jumlah Rectifier",g(M,"Jumlah Rectifier")]])
-  +sec("B. Rectifier 1",[["Tipe",g(M,"Rect1 Tipe")],["Modul OK / NOK",g(M,"Rect1 Modul OK")+" / "+g(M,"Rect1 Modul NOK")],["Load Current",g(M,"Rect1 Load Current")],["Load Current",g(B,"Rect1 Load Current")],["Work Mode",g(M,"Rect1 Work Mode")],["Bus Voltage",g(M,"Rect1 Bus Voltage")],["LVD Prio / Non Prio",g(M,"Rect1 LVD Prio")+" / "+g(M,"Rect1 LVD Non Prio")],["BBT",(d.audit?(d.b1jam+" jam • "+d.b1):"—")],["Cap / Coef",g(B,"Rect1 Cap")+" / "+g(B,"Rec1 Cap Coef")]])
-  +sec("C. Rectifier 2",[["Tipe",g(M,"Rect2 Tipe")],["Modul OK / NOK",g(M,"Rect2 Modul OK")+" / "+g(M,"Rect2 Modul NOK")],["Load Current",g(M,"Rect2 Load Current")],["Load Current",g(B,"Rect2 Load Current")],["Work Mode",g(M,"Rect2 Work Mode")],["Bus Voltage",g(M,"Rect2 Bus Voltage")],["BBT",(d.audit?(d.b2jam+" jam • "+d.b2):"—")],["Cap",g(B,"Rect2 Cap")]])
-  +sec("D. Rectifier 3",[["Tipe",g(M,"Rect3 Tipe")],["Battery OK / NOK",g(M,"Rect3 Battery OK")+" / "+g(M,"Rect3 Battery NOK")],["Modul OK / NOK",g(M,"Rect3 Modul OK")+" / "+g(M,"Rect3 Modul NOK")],["Load Current",g(M,"Rect3 Load Current")],["Work Mode",g(M,"Rect3 Work Mode")]])
+  +sec("B. Rectifier 1",[["Tipe",g(M,"Rect1 Tipe")],["Modul OK / NOK",g(M,"Rect1 Modul OK")+" / "+g(M,"Rect1 Modul NOK")],["Load Current",g(M,"Rect1 Load Current")],["Load Current",g(B,"Rect1 Load Current")],["Work Mode",g(M,"Rect1 Work Mode")],["Bus Voltage",g(M,"Rect1 Bus Voltage")],["LVD Prio / Non Prio",g(M,"Rect1 LVD Prio")+" / "+g(M,"Rect1 LVD Non Prio")],["BBT",(d.audit?(d.b1jam+" jam • "+d.b1):"—")],["Cap / Coef",g(B,"Rect1 Cap")+" / "+g(B,"Rec1 Cap Coef")]])+rectLoadDonutHTML(M,B,1)
+  +sec("C. Rectifier 2",[["Tipe",g(M,"Rect2 Tipe")],["Modul OK / NOK",g(M,"Rect2 Modul OK")+" / "+g(M,"Rect2 Modul NOK")],["Load Current",g(M,"Rect2 Load Current")],["Load Current",g(B,"Rect2 Load Current")],["Work Mode",g(M,"Rect2 Work Mode")],["Bus Voltage",g(M,"Rect2 Bus Voltage")],["BBT",(d.audit?(d.b2jam+" jam • "+d.b2):"—")],["Cap",g(B,"Rect2 Cap")]])+rectLoadDonutHTML(M,B,2)
+  +sec("D. Rectifier 3",[["Tipe",g(M,"Rect3 Tipe")],["Battery OK / NOK",g(M,"Rect3 Battery OK")+" / "+g(M,"Rect3 Battery NOK")],["Modul OK / NOK",g(M,"Rect3 Modul OK")+" / "+g(M,"Rect3 Modul NOK")],["Load Current",g(M,"Rect3 Load Current")],["Work Mode",g(M,"Rect3 Work Mode")]])+rectLoadDonutHTML(M,B,3)
   +sec("E. Baterai",[["Rect1 Battery OK / NOK",g(M,"Rect1 Battery OK")+" / "+g(M,"Rect1 Battery NOK")],["Rect1 Jenis Batt OK / NOK",g(M,"Rect1 Jenis Batt OK")+" / "+g(M,"Rect1 Jenis Batt NOK")],["Rect1 Battery Config",g(M,"Rect1 Battery Config")],["Rect1 B1 / B2 / B3 / B4",g(M,"Rect1 B1")+" / "+g(M,"Rect1 B2")+" / "+g(M,"Rect1 B3")+" / "+g(M,"Rect1 B4")],["Total Cap Batt 1",g(M,"Total Cap Batt 1")],["Type Battery 1",g(S,"Type Battery1")],["Jumlah Batt 1 / NOK",g(S,"Jumlah Batt 1")+" / "+g(S,"Jumlah Batt NOK 1")],["Rect2 Battery OK / NOK",g(M,"Rect2 Battery OK")+" / "+g(M,"Rect2 Battery NOK")],["Rect2 Jenis Batt OK / NOK",g(M,"Rect2 Jenis Batt OK")+" / "+g(M,"Rect2 Jenis Batt NOK")],["Total Cap Batt 2",g(M,"Total Cap Batt 2")],["Type Battery 2",g(S,"Type Battery 2")],["Jumlah Batt 2",g(S,"Jumlah Batt 2")],["Estimasi Backup 1 / 2",g(M,"Estimasi Backup1")+" / "+g(M,"Estimasi Backup 2")],["Rect1 Batt OK",g(B,"Rect1 Batt OK")],["Recti2 Batt OK",g(B,"Recti2 Batt OK")]])
   +sec("F. PLN / Mainpower",[["Tipe Mainpower",g(M,"Tipe Mainpower")],["Daya MainPower",g(M,"Daya MainPower")],["Daya PLN",g(S,"Daya PLN")],["Jumlah Phasa",g(M,"Jumlah Phasa")],["Tegangan R-S-T ke N",g(M,"Tegangan R-S-T terhadap N")],["Tegangan Phasa",g(M,"Tegangan Phasa")],["Arus R-S-T",g(M,"rus R-S-T")],["Tegangan G-N",g(M,"Tegangan G-N")],["Ada ACPDB",g(M,"Ada ACPDB")],["ACPDB Tegangan",g(M,"ACPDBTeganganR-S-TterhadapN")],["ID Pelanggan",g(S,"ID Pelanggan")],["Main Fail",g(M,"Main Fail")]])
   +sec("G. Genset",[["Ada Genset",g(M,"Ada Genset")],["Jumlah Genset",g(M,"Jumlah Genset")],["Genset Running",g(M,"Genset Running")],["Type Genset",g(S,"Type Genset")],["Kapasitas Genset",g(S,"Kapasitas Genset")],["Genset #1 Tipe",g(M,"GENSET #1 Jenis/Tipe/Merek")],["Genset #1 Kapasitas",g(M,"GENSET #1 Kapasitas (kVA)")],["Genset #1 Kondisi",g(M,"GENSET #1 Kondisi")],["Genset #1 Tegangan Phase-N (R-N / S-N / T-N)",gensetPhaseNBy(M,1)],["Genset #1 Running Mode",g(M,"GENSET #1 Running Mode")],["Genset #1 Kerusakan",g(M,"GENSET #1 Kerusakan/ATS")],["Genset #2 Tipe",g(M,"GENSET #2 Jenis/Tipe/Merek")],["Genset #2 Kapasitas",g(M,"GENSET #2 Kapasitas (kVA)")],["Genset #2 Kondisi",g(M,"GENSET #2 Kondisi")],["Genset #2 Tegangan Phase-N (R-N / S-N / T-N)",gensetPhaseNBy(M,2)],["Genset #3 Tipe",g(M,"GENSET #3 Jenis/Tipe/Merek")],["Genset #3 Tegangan Phase-N (R-N / S-N / T-N)",gensetPhaseNBy(M,3)]])
