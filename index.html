@@ -397,7 +397,7 @@ html[data-theme="dark"] .role-badge{background:#2A3040;color:#CBD5E1}
 .maps-filter-row > input,.maps-filter-row .mdrop{flex:1;min-width:150px}.maps-filter-row > input{padding:10px 12px;border:1px solid #E5E7EB;border-radius:10px;font-size:13px;background:#fff}.maps-filter-row .mdrop-btn{padding:10px 12px;border:1px solid #E5E7EB;border-radius:10px;font-size:13px;font-weight:700}.maps-filter-row .mdrop-panel{z-index:80;left:0;right:auto;min-width:100%;width:max-content;max-width:280px;box-sizing:border-box}.maps-filter-row .mdrop-panel .mdrop-opt{white-space:nowrap;justify-content:flex-start}.maps-filter-row .mdrop-panel .mdrop-opt input{width:16px!important;min-width:16px!important;max-width:16px;flex:none!important;padding:0!important;margin:0!important}
 .maps-filter-row select{cursor:pointer;font-weight:700}
 #mapsLeaflet{height:520px;border-radius:14px;border:1px solid #E5E7EB;overflow:hidden;background:#E8EEF2;z-index:1}
-.maps-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin:10px 0}
+.maps-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin:10px 0} .maps-malut-badge{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;background:#E30613;color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;vertical-align:middle}
 .maps-legend span{display:flex;gap:6px;align-items:center}
 .maps-legend i{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px #CBD5E1}
 .maps-list{overflow:auto;max-height:340px;margin-top:12px}
@@ -614,7 +614,7 @@ html[data-theme="dark"] #radioLock input[type="password"]{background:#1E222B;bor
 </div>
 <!-- ================= MAPS ================= -->
 <div class="wrap" id="viewMaps" style="display:none">
-<div class="card"><h2><span class="h-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>MAPS</h2>
+<div class="card"><h2><span class="h-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 1 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>MAPS <span class="maps-malut-badge">Maluku Utara</span></h2>
 <div class="maps-filter-row"><input id="mapsSearch" placeholder="Cari Site ID / Nama…" oninput="renderMaps()"><div class="mdrop" id="mapsDropKab"><button type="button" class="mdrop-btn" onclick="toggleDrop(event,'mapsDropKab')"><span id="mapsKabLabel">Semua Kabupaten</span><span>▾</span></button><div class="mdrop-panel" id="mapsKabPanel"></div></div><div class="mdrop" id="mapsDropClass"><button type="button" class="mdrop-btn" onclick="toggleDrop(event,'mapsDropClass')"><span id="mapsClassLabel">Semua Class</span><span>▾</span></button><div class="mdrop-panel" id="mapsClassPanel"></div></div><div class="mdrop" id="mapsDropBcp"><button type="button" class="mdrop-btn" onclick="toggleDrop(event,'mapsDropBcp')"><span id="mapsBcpLabel">Semua BCP</span><span>▾</span></button><div class="mdrop-panel" id="mapsBcpPanel"></div></div><div class="mdrop" id="mapsDropB1"><button type="button" class="mdrop-btn" onclick="toggleDrop(event,'mapsDropB1')"><span id="mapsB1Label">Semua Backup R1</span><span>▾</span></button><div class="mdrop-panel" id="mapsB1Panel"></div></div><div class="mdrop" id="mapsDropAudit"><button type="button" class="mdrop-btn" onclick="toggleDrop(event,'mapsDropAudit')"><span id="mapsAuditLabel">Semua Site</span><span>▾</span></button><div class="mdrop-panel" id="mapsAuditPanel"></div></div></div>
 <div class="maps-legend"><span><i style="background:#0B6E4F"></i>&gt;4 Jam</span><span><i style="background:#FFB800"></i>3–4 Jam</span><span><i style="background:#E30613"></i>1–2 Jam</span><span><i style="background:#64748B"></i>Tidak Ada</span><span id="mapsCount" class="small" style="margin-left:auto"></span></div>
 <div id="mapsLeaflet"></div>
@@ -1500,7 +1500,7 @@ const MAPS_KAB_CENTROIDS={
   "PULAU TALIABU":[-1.1,124.7],"TALIABU":[-1.1,124.7],
   "MANADO":[1.474,124.842],"TOMOHON":[1.325,124.834],"MINAHASA":[1.2,124.9],"MINAHASA UTARA":[1.6,124.9],"MINAHASA SELATAN":[1.1,124.7],"MINAHASA TENGGARA":[1.0,124.8],"BITUNG":[1.445,125.182],"KOTAMOBAGU":[0.74,124.31],"BOLAANG MONGONDOW":[0.8,124.2],"GORONTALO":[0.6,123.05],"MAKASSAR":[-5.147,119.422],"GOWA":[-5.3,119.7],"MAROS":[-5.0,119.57]
 };
-function mapsKabCentroid(kab){
+const MAPS_MALUT_KABS=new Set(["TERNATE","TIDORE","TIDORE KEPULAUAN","HALMAHERA UTARA","HALUT","HALMAHERA SELATAN","HALSEL","HALMAHERA BARAT","HALBAR","HALMAHERA TIMUR","HALTIM","HALMAHERA TENGAH","HALTENG","KEPULAUAN SULA","SULA","PULAU MOROTAI","MOROTAI","PULAU TALIABU","TALIABU"]); function mapsNormKab(k){ return String(k||"").trim().toUpperCase().replace(/\./g,"").replace(/^(KABUPATEN|KAB|KOTA)\s+/,"").trim(); } function mapsIsMalut(d){ let k=mapsNormKab(d&&d.kab); if(!k) return false; if(MAPS_MALUT_KABS.has(k)) return true; for(let m of MAPS_MALUT_KABS){ if(m.length>=4&&(k.includes(m)||m.includes(k))) return true; } return false; } function mapsMalutList(){ let all=[]; try{ all=enriched(); }catch(e){ all=[]; } return all.filter(mapsIsMalut); } function mapsKabCentroid(kab){
   let k=String(kab||"").trim().toUpperCase();
   if(MAPS_KAB_CENTROIDS[k]) return MAPS_KAB_CENTROIDS[k];
   // Cari yang mengandung / dikandung — misal "KAB. HALMAHERA UTARA"
@@ -1569,7 +1569,7 @@ function mapsBuildPanel(panelId, values, kind){
   panel.innerHTML=all+values.map(v=>`<label class="mdrop-opt"><input type="checkbox" ${selSet.has(v)?"checked":""} onchange="mapsPickOne('${kind}',this,'${String(v).replace(/'/g,"\\'")}')"> ${String(mapsDispOf(kind,v)).replace(/</g,"&lt;")}</label>`).join("");
 }
 function mapsBuildFilters(){
-  let all=[]; try{ all=enriched(); }catch(e){ all=[]; }
+  let all=mapsMalutList();
   let kabs=[...new Set(all.map(d=>String(d.kab||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"id-ID"));
   let clss=[...new Set(all.map(d=>String(d.cls||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"id-ID"));
   mapsBuildPanel("mapsKabPanel", kabs, "kab");
@@ -1582,7 +1582,7 @@ function mapsBuildFilters(){
 function mapsPickAll(kind, el){ let st=mapsSetOf(kind); if(el.checked){ st.clear(); mapsBuildFilters(); renderMaps(); } else { el.checked=true; } }
 function mapsPickOne(kind, el, val){ let st=mapsSetOf(kind); if(el.checked) st.add(val); else st.delete(val); mapsBuildFilters(); renderMaps(); }
 function mapsFiltered(){
-  let list=[]; try{ list=enriched(); }catch(e){ list=[]; }
+  let list=mapsMalutList();
   let q=""; try{ q=String(document.getElementById("mapsSearch")?.value||"").trim().toLowerCase(); }catch(e){}
   return list.filter(d=>{
     if(q&&!(String(d.id||"").toLowerCase().includes(q)||String(d.name||"").toLowerCase().includes(q))) return false;
