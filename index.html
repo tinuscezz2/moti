@@ -5,8 +5,8 @@
 window.MOTI_CONFIG = {
   version: "MOTI Live",
   owner: "TinusCezz",
-  // Ganti SID / link publish di sini saja kalau akun/sheet pindah. Jangan hardcode di dalam fungsi lagi.
-  // Sheet utama (SITELIST / MOTI / BBT / SITEMAP) & GENSET terpisah — nilai lama dipertahankan, tinggal edit di sini.
+  // 
+  // 
   notes: "Jika akun Google lama tersuspend, duplikat sheet ke akun baru, Publish to web, lalu update SID di sini.",
   features: { maps:true, powerCalc:true, aiSuggest:true, rankTeam:true, export:true, prio:true }
 };
@@ -14,7 +14,7 @@ window.MOTI_CONFIG = {
 
 <title>MOTI Live — Monitoring Operation and Territory</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><script>try{var _t=localStorage.getItem("bcp-theme")||"default"; if(["default","dark","light"].indexOf(_t)>=0) document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script><script>try{var _v=localStorage.getItem("bcp-view-mode")||"web"; if(["web","phone","tablet"].indexOf(_v)>=0) document.documentElement.setAttribute("data-view-mode",_v); else document.documentElement.setAttribute("data-view-mode","web");}catch(e){}</script>
 <!-- CHECKPOINT 2 — MOTI Live v2 — Lanjutan professional: config terpusat, polish UI, safety decoupled dari akun personal, tanpa ubah logika data lama
-     CHECKPOINT 1 — MOTI Live — versi bersih setelah hapus label SITELIST/MOTI + judul pendek + modal klik-luar + donut GENSET + bar klik detail -->
+     CHECKPOINT 1 — MOTI Live  -->
 
 <style>
 /* v98 — Tipografi & ikon profesional */
@@ -749,7 +749,6 @@ function gensetPerWeek(base){ if(!GENSET_WEEKS.length) return []; let _weeks=GEN
 
 /* ===== MOTI Live — Kerusakan Genset bisa diedit & tersimpan (localStorage) ===== */
 /* Sheet Google bersifat read-only dari publish link, jadi edit disimpan di browser ini (per device/browser). */
-/* Kalau butuh edit yang terlihat di semua HP/tim, nanti kita sambungkan ke Google Apps Script / sheet tulis. */
 const MOTI_KERUSAKAN_KEY = "moti-genset-kerusakan-v1";
 function motiEscHtml(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function motiKerusakanLoad(){ try{ let v=JSON.parse(localStorage.getItem(MOTI_KERUSAKAN_KEY)||"{}"); return (v && typeof v==="object") ? v : {}; }catch(e){ return {}; } }
