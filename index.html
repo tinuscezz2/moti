@@ -290,6 +290,20 @@ html[data-view-mode="tablet"] #cardKPIWrap .kpi b{font-size:20px}
 .issue-card{border:1px solid #E5E7EB;border-radius:12px;padding:12px;background:#fff}
 .issue-card b{font-size:14px}
 .issue-card .cnt{font-size:26px;font-weight:800;color:#C00018}
+.prio-badge-btn{cursor:pointer;border:0;font-family:inherit;transition:transform .12s ease,filter .12s ease}
+.prio-badge-btn:hover{filter:brightness(.88);transform:scale(1.06)}
+.prio-badge-btn:active{transform:scale(.96)}
+.prio-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;z-index:9999;padding:5vh 12px;overflow-y:auto}
+.prio-modal.open{display:flex}
+.prio-modal-box{background:#fff;border-radius:14px;width:100%;max-width:560px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+.prio-modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #E5E7EB}
+.prio-modal-head h3{margin:0;font-size:16px}
+.prio-modal-search{padding:10px 16px;border-bottom:1px solid #E5E7EB}
+.prio-modal-search input{width:100%;padding:8px 10px;border:1px solid #D1D5DB;border-radius:8px;font-size:13px;box-sizing:border-box}
+.prio-modal-count{font-size:12px;color:#6B7280;padding:10px 16px 0;margin:0}
+.prio-modal-list{padding:10px 16px 16px;max-height:55vh;overflow-y:auto;display:flex;flex-wrap:wrap;gap:6px}
+.prio-site-chip{border:1px solid #E5E7EB;border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:700;color:#17202a;text-decoration:none;background:#fff}
+.prio-site-chip:hover{border-color:#E30613;background:#FFF5F5;color:#C00018}
 @media(max-width:700px){.prio-kpi{grid-template-columns:repeat(2,1fr)}.issue-grid{grid-template-columns:1fr}}
 
 
@@ -715,6 +729,7 @@ html[data-theme="dark"] #radioLock input[type="password"]{background:#1E222B;bor
 </div>
 
 <div class="card prio-sec"><h3><span class="h-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 1 5 5L13 18l-4 1 1-4 4.5-8.5Z"/><path d="M13 7l4 4"/></svg></span>Apa Saja Yang Perlu Dibenahi</h3><div class="issue-grid" id="prioIssues"></div></div>
+<div class="prio-modal" id="prioModal" onclick="if(event.target===this) closePrioModal()"><div class="prio-modal-box"><div class="prio-modal-head"><h3 id="prioModalTitle"></h3><button type="button" class="sec" onclick="closePrioModal()">Tutup ✕</button></div><div class="prio-modal-search"><input id="prioModalSearch" placeholder="Cari Site ID / Nama…" oninput="renderPrioModalList()"></div><p class="prio-modal-count" id="prioModalCount"></p><div class="prio-modal-list" id="prioModalList"></div></div></div>
 
 <div class="card" style="text-align:left"><button type="button" class="sec" onclick="switchView('home')">← Kembali ke Dashboard (HOME)</button></div>
 </div>
@@ -3043,16 +3058,34 @@ function renderPrio(){
   pushIssue("Genset Enva Not Valid", envaNotValid.length, "Genset Auto tapi Enva belum valid.", "Cek sensor / komunikasi Enva, minta validasi ulang.", envaNotValid);
 
   issues.sort((a,b)=>b.count-a.count);
+  window.__prioIssues=issues;
   let issEl=document.getElementById("prioIssues");
   if(issEl){
     if(!issues.length){ issEl.innerHTML="<p class='small' style='grid-column:1/-1;text-align:center'>Semua data sudah rapi — tidak ada yang perlu dibenahi di filter ini.</p>"; }
     else {
-      issEl.innerHTML = issues.map(it=>{
-        return "<div class='issue-card'><div style='display:flex;justify-content:space-between;align-items:center'><b>"+esc(it.title)+"</b><span class='badge-prio badge-P1'>"+it.count+" site</span></div><div class='cnt'>"+it.count+"</div><p class='small' style='margin:4px 0'>"+esc(it.desc)+"</p><p class='small' style='margin:0'><b>Aksi:</b> "+esc(it.action)+"</p><p class='small' style='margin:6px 0 0'>"+siteLinks(it.sites)+"</p></div>";
+      issEl.innerHTML = issues.map((it,idx)=>{
+        return "<div class='issue-card'><div style='display:flex;justify-content:space-between;align-items:center'><b>"+esc(it.title)+"</b><button type='button' class='badge-prio badge-P1 prio-badge-btn' title='Klik untuk lihat semua site' onclick=\"openPrioList("+idx+")\">"+it.count+" site</button></div><div class='cnt'>"+it.count+"</div><p class='small' style='margin:4px 0'>"+esc(it.desc)+"</p><p class='small' style='margin:0'><b>Aksi:</b> "+esc(it.action)+"</p><p class='small' style='margin:6px 0 0'>"+siteLinks(it.sites)+"</p></div>";
       }).join("");
     }
   }
 }
+function openPrioList(idx){
+  let it=(window.__prioIssues||[])[idx]; if(!it) return;
+  window.__prioCurrent=it;
+  document.getElementById("prioModalTitle").textContent=it.title+" — "+it.count+" site";
+  let sEl=document.getElementById("prioModalSearch"); if(sEl) sEl.value="";
+  renderPrioModalList();
+  document.getElementById("prioModal").classList.add("open");
+}
+function renderPrioModalList(){
+  let it=window.__prioCurrent; if(!it) return;
+  let q=(document.getElementById("prioModalSearch")?.value||"").toLowerCase().trim();
+  let list=it.sites.filter(d=>!q||d.id.toLowerCase().includes(q)||String(d.name||"").toLowerCase().includes(q));
+  let esc=v=>String(v==null?"":v).replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  document.getElementById("prioModalCount").textContent="Menampilkan "+list.length+" dari "+it.sites.length+" site";
+  document.getElementById("prioModalList").innerHTML=list.length?list.map(d=>"<a href='#' class='prio-site-chip' onclick=\"closePrioModal();openD('"+esc(d.id)+"');return false\">"+esc(d.id)+"</a>").join(""):"<p class='small'>Tidak ada site yang cocok.</p>";
+}
+function closePrioModal(){ let m=document.getElementById("prioModal"); if(m) m.classList.remove("open"); }
 function initViewMode(){ let saved="web"; try{ saved=localStorage.getItem("bcp-view-mode")||"web"; }catch(e){} setViewMode(saved); }
 
 document.addEventListener("DOMContentLoaded",()=>{ mainShowLockOrApp(); mainInitIdle(); initTheme(); initViewMode(); initSectionSort(); document.addEventListener("click",()=>{ closeViewModeFloat(); });["modeSelect"].forEach(i=>document.getElementById(i).addEventListener("change",render));qSearch.addEventListener("input",render);document.addEventListener("click",(e)=>{if(!e.target.closest(".mdrop")) document.querySelectorAll(".mdrop.open").forEach(d=>d.classList.remove("open")); if(!e.target.closest(".float-menu")){ let fm=document.getElementById("floatMenu"); if(fm) fm.classList.remove("open"); } if(!e.target.closest("#themeFloat")){ closeThemeFloat(); }});loadLive();calcPower();initAntiCopy();});
