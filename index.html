@@ -694,7 +694,7 @@ html[data-theme="dark"] #radioLock input[type="password"]{background:#1E222B;bor
 <div class="card"><h2><span class="h-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg></span>AI SUGGEST — Saran Otomatis</h2><p class="small">Tanya soal site. Jawaban AI dihitung dari data dashboard (SITELIST / MOTI / BBT) — setiap saran bisa dicek lewat tombol Lihat Detail / POWER CALC.</p>
 <div class="ai-chiprow" style="display:none"><button type="button" onclick="aiChip('kritis')">Site paling kritis</button><button type="button" onclick="aiChip('donor')">Donor baterai</button><button type="button" class="sec" onclick="aiChip('rencana')">Rencana kunjungan</button><button type="button" class="sec" onclick="aiChip('aneh')">Data aneh</button><button type="button" class="sec" onclick="aiChip('simulasi')">Simulasi site</button></div>
 <div class="ai-chat" id="aiChat"><div class="ai-msg ai-bot" style="display:none"><b>Halo! Saya AI Suggest.</b><br>Tanya saya soal site — ceritain saja seperti ngomong biasa.</div></div>
-<div style="display:flex;gap:8px;margin-top:10px"><input id="aiInput" placeholder="Tanya AI soal site…" onkeydown="if(event.key==='Enter'){aiSend();return false}" style="flex:1"><button type="button" onclick="aiSend()">Kirim ➤</button></div>
+<div style="display:flex;gap:8px;margin-top:10px"><input id="aiInput" placeholder="Contoh: donor site TER071 target 3 jam" onkeydown="if(event.key==='Enter'){aiSend();return false}" style="flex:1"><button type="button" onclick="aiSend()">Kirim ➤</button></div>
 <p class="small">Ketik pertanyaanmu di bawah — jawaban dihitung dari data dashboard.</p>
 <button type="button" class="sec" onclick="switchView('home')">← Kembali ke Dashboard (HOME)</button></div>
 </div>
@@ -754,7 +754,7 @@ const CATS=["Tidak Ada Backup Time","Backup Time 1-2 Jam","Backup Time 3-4 Jam",
 const COLORS={"Belum Audit":"#6B7280","Belum Ada Data BBT":"#E9ECEF","Tidak Ada Backup Time":"#E30613","Backup Time 1-2 Jam":"#FF6B00","Backup Time 3-4 Jam":"#FFB800","Backup Time diatas 4 Jam":"#0B6E4F"};
 let SITELIST=[],MOTI=[],BBT=[],GENSET=[]; let RADIO_ROWS=[]; let MOTI_ROWS=[], MOTI_HEADERS=[]; let USERS=[], USER_ROLE_MAP=new Map(); let RAW={SITELIST:{},MOTI:{},BBT:{},GENSET:{},SITEMAP:{},RADIO:{}}; let PIC_BY_ID={}, PIC_STATS=[], TE_STATS=[], MBP_STATS=[], selTE=new Set(), selMBP=new Set(); const GENSET_PUB="https://docs.google.com/spreadsheets/d/e/2PACX-1vRWZSAhooYc6mIpPhDHoHLbbkwNzAaoBPVs5CWGhQwB4kH1ilwsbv9IoofUWSAlihctRP7bqFDdUeRB/pub?gid=172517016&single=true&output=csv";
 /* URL Web App Apps Script untuk menulis edit Status/Kerusakan Genset ke Sheet (lihat file moti-genset-write.gs). Kosong = edit hanya tersimpan di browser ini. */
-const MOTI_GENSET_WRITE_URL = "https://script.google.com/macros/s/AKfycbxZ3cTxDjlm6FsfNRF72nZKX5PLiRI5E-K-YmKAROETTHhoR9K-PjIh3gLN_-FKj-NA/exec";
+const MOTI_GENSET_WRITE_URL = "";
 function parseCSV(t){let rows=[],cur=[],q=false,v="";for(let i=0;i<t.length;i++){let c=t[i];if(c=='"'){if(q&&t[i+1]=='"'){v+='"';i++}else q=!q}else if(c==","&&!q){cur.push(v);v=""}else if((c=="\n"||c=="\r")&&!q){if(c=="\r"&&t[i+1]=="\n")i++;cur.push(v);rows.push(cur);cur=[];v=""}else v+=c}if(v||cur.length){cur.push(v);rows.push(cur)}return rows}
 function normCat(s){s=(s||"").trim();if(/diatas|di atas/i.test(s))return "Backup Time diatas 4 Jam";if(/1-2/.test(s))return "Backup Time 1-2 Jam";if(/2-3/.test(s))return "Backup Time 3-4 Jam";if(/3-4/.test(s))return "Backup Time 3-4 Jam";return "Tidak Ada Backup Time"}
 function catClass(c){return c==="Tidak Ada Backup Time"?"c-tidak":c.includes("1-2")?"c-12":c.includes("3-4")?"c-34":c.includes("diatas")?"c-4":"c-nobbt"}
@@ -2134,46 +2134,49 @@ function aiMaxDonatable(p){
   for(let b=0;b<=p.bank;b++){ if(aiUsable(b,p.ah,p.soh,p.lvd)>=need){ minKeep=b; break; } }
   return Math.max(0, p.bank-minKeep);
 }
-function aiBanksNeededFrom(rec, don){
-  let need=(rec.needUsable4!==undefined) ? rec.needUsable4 : rec.load*4;
+function aiBanksNeededFrom(rec, don, targetH){
+  targetH=(targetH>0)?targetH:4;
+  let need=(rec.needUsable4!==undefined) ? rec.needUsable4*targetH/4 : rec.load*targetH;
   let missing=need-rec.usable;
   if(missing<=0) return 0;
   let perBank=don.ah*(don.soh/100)*aiLvdFactor(rec.lvd);
   if(perBank<=0) return null;
   return Math.ceil(missing/perBank);
 }
-function aiPairHtml(rec, don, k, full){
+function aiPairHtml(rec, don, k, full, targetH){
+  targetH=(targetH>0)?targetH:4; let tgtLbl=(targetH%1===0)?pcFmt(targetH,0):pcFmt(targetH,1);
   let recAfterUsable=rec.p.usable + k*don.p.ah*(don.p.soh/100)*aiLvdFactor(rec.p.lvd);
   let recAfter=aiBackupMin(recAfterUsable, rec.p.load);
   let donAfter=aiBackupMin(aiUsable(don.p.bank-k, don.p.ah, don.p.soh, don.p.lvd), don.p.load);
-  return "<b>"+aiEsc(don.d.id)+" — "+aiEsc(don.d.name)+" → "+aiEsc(rec.d.id)+" — "+aiEsc(rec.d.name)+"</b> — pindah <b>"+k+" bank × "+pcFmt(don.p.ah,0)+"Ah</b><br>Donor ("+aiEsc(don.d.cls)+", "+aiEsc(don.d.kab)+"): "+pcInt(don.p.bank)+" bank, SOH "+pcFmt(don.p.soh,0)+"%, backup "+pcFmt(don.p.backupMin/60,1)+" jam → setelah donor <b>"+pcFmt(donAfter/60,1)+" jam</b> (tetap ≥ 4 jam ✓)<br>Penerima ("+aiEsc(rec.d.cls)+", "+aiEsc(rec.d.kab)+"): "+pcInt(rec.p.bank)+" bank, SOH "+pcFmt(rec.p.soh,0)+"%, backup "+pcFmt(rec.p.backupMin/60,1)+" jam → setelah terima <b>"+pcFmt(recAfter/60,1)+" jam</b> "+(full?"(sampai target 4 jam ✓)":"(belum sampai target, tapi naik "+pcFmt(recAfter-rec.p.backupMin,0)+" menit)")+"<br>Alasan cocok: Ah sama ("+pcFmt(don.p.ah,0)+"Ah)"+(don.d.kab===rec.d.kab?" • Satu Kabupaten ("+aiEsc(rec.d.kab)+") — transport dekat":" • Beda Kabupaten ("+aiEsc(don.d.kab)+" → "+aiEsc(rec.d.kab)+") — transport lebih jauh")+(don.p.soh<80?" • Perhatian: SOH baterai donor "+pcFmt(don.p.soh,0)+"% — cek fisik dulu sebelum pindah":" • Baterai donor sehat (SOH "+pcFmt(don.p.soh,0)+"%)")+(!rec.p.sohKnown||!don.p.sohKnown?" • SOH sebagian pakai default 95% (tidak ada data BBT)":"")+(!rec.p.lvdKnown||!don.p.lvdKnown?" • LVD sebagian pakai default 46V":"")+"<br><button type=\"button\" onclick=\"aiOpenDetail('"+aiEsc(don.d.id)+"')\">Detail Donor</button><button type=\"button\" onclick=\"aiOpenDetail('"+aiEsc(rec.d.id)+"')\">Detail Penerima</button><button type=\"button\" class=\"sec\" onclick=\"aiToPower('"+aiEsc(rec.d.id)+"')\">POWER CALC Penerima</button>";
+  return "<b>"+aiEsc(don.d.id)+" — "+aiEsc(don.d.name)+" → "+aiEsc(rec.d.id)+" — "+aiEsc(rec.d.name)+"</b> — pindah <b>"+k+" bank × "+pcFmt(don.p.ah,0)+"Ah</b><br>Donor ("+aiEsc(don.d.cls)+", "+aiEsc(don.d.kab)+"): "+pcInt(don.p.bank)+" bank, SOH "+pcFmt(don.p.soh,0)+"%, backup "+pcFmt(don.p.backupMin/60,1)+" jam → setelah donor <b>"+pcFmt(donAfter/60,1)+" jam</b> (tetap ≥ 4 jam ✓)<br>Penerima ("+aiEsc(rec.d.cls)+", "+aiEsc(rec.d.kab)+"): "+pcInt(rec.p.bank)+" bank, SOH "+pcFmt(rec.p.soh,0)+"%, backup "+pcFmt(rec.p.backupMin/60,1)+" jam → setelah terima <b>"+pcFmt(recAfter/60,1)+" jam</b> "+(full?"(sampai target "+tgtLbl+" jam ✓)":"(belum sampai target, tapi naik "+pcFmt(recAfter-rec.p.backupMin,0)+" menit)")+"<br>Alasan cocok: Ah sama ("+pcFmt(don.p.ah,0)+"Ah)"+(don.d.kab===rec.d.kab?" • Satu Kabupaten ("+aiEsc(rec.d.kab)+") — transport dekat":" • Beda Kabupaten ("+aiEsc(don.d.kab)+" → "+aiEsc(rec.d.kab)+") — transport lebih jauh")+(don.p.soh<80?" • Perhatian: SOH baterai donor "+pcFmt(don.p.soh,0)+"% — cek fisik dulu sebelum pindah":" • Baterai donor sehat (SOH "+pcFmt(don.p.soh,0)+"%)")+(!rec.p.sohKnown||!don.p.sohKnown?" • SOH sebagian pakai default 95% (tidak ada data BBT)":"")+(!rec.p.lvdKnown||!don.p.lvdKnown?" • LVD sebagian pakai default 46V":"")+"<br><button type=\"button\" onclick=\"aiOpenDetail('"+aiEsc(don.d.id)+"')\">Detail Donor</button><button type=\"button\" onclick=\"aiOpenDetail('"+aiEsc(rec.d.id)+"')\">Detail Penerima</button><button type=\"button\" class=\"sec\" onclick=\"aiToPower('"+aiEsc(rec.d.id)+"')\">POWER CALC Penerima</button>";
 }
-function aiDonor(recipientId){
+function aiDonor(recipientId, targetH){
+  targetH=(targetH>0)?targetH:4; let targetMin=targetH*60; let tgtLbl=(targetH%1===0)?pcFmt(targetH,0):pcFmt(targetH,1);
   let all=enriched().filter(d=>d.audit);
   let withPower=all.map(d=>({d:d, p:aiSitePower(d)})).filter(x=>x.p);
   if(recipientId){
     let rec=withPower.find(x=>x.d.id.toUpperCase()===recipientId);
     if(!rec){ aiAddBot("❌ Site <b>"+aiEsc(recipientId)+"</b> tidak ditemukan / tidak ada data power-nya (Bank, Ah, Load). Coba Site ID lain yang sudah teraudit, atau klik <b>Refresh Live</b> di HOME kalau data detail belum termuat."); return; }
-    if(rec.p.backupMin>=240){ aiAddBot("<b>"+aiEsc(rec.d.id)+" — "+aiEsc(rec.d.name)+"</b> backup-nya sudah <b>"+pcFmt(rec.p.backupMin/60,1)+" jam</b> (≥ 4 jam) — <b>tidak butuh donor</b>."); return; }
+    if(rec.p.backupMin>=targetMin){ aiAddBot("<b>"+aiEsc(rec.d.id)+" — "+aiEsc(rec.d.name)+"</b> backup-nya sudah <b>"+pcFmt(rec.p.backupMin/60,1)+" jam</b> (≥ "+tgtLbl+" jam) — <b>tidak butuh donor</b>."); return; }
     let donors=withPower.filter(x=>x.d.id!==rec.d.id && x.p.ah===rec.p.ah && aiMaxDonatable(x.p)>=1).sort((a,b)=>{
       let kabA=(a.d.kab===rec.d.kab)?0:1, kabB=(b.d.kab===rec.d.kab)?0:1;
       if(kabA!==kabB) return kabA-kabB;
       return aiMaxDonatable(b.p)-aiMaxDonatable(a.p);
     }).slice(0,3);
     if(!donors.length){ aiAddBot("Belum ketemu donor untuk <b>"+aiEsc(rec.d.id)+"</b> — tidak ada site dengan Ah yang sama ("+pcFmt(rec.p.ah,0)+"Ah) yang punya bank lebih."); return; }
-    let html="<b>Donor untuk "+aiEsc(rec.d.id)+" — "+aiEsc(rec.d.name)+"</b><br>Backup sekarang <b>"+pcFmt(rec.p.backupMin/60,1)+" jam</b> ("+pcInt(rec.p.bank)+" bank × "+pcFmt(rec.p.ah,0)+"Ah, SOH "+pcFmt(rec.p.soh,0)+"%, load "+pcFmt(rec.p.load,0)+"A). Target: <b>4 jam</b>.<br><br>";
+    let html="<b>Donor untuk "+aiEsc(rec.d.id)+" — "+aiEsc(rec.d.name)+"</b><br>Backup sekarang <b>"+pcFmt(rec.p.backupMin/60,1)+" jam</b> ("+pcInt(rec.p.bank)+" bank × "+pcFmt(rec.p.ah,0)+"Ah, SOH "+pcFmt(rec.p.soh,0)+"%, load "+pcFmt(rec.p.load,0)+"A). Target: <b>"+tgtLbl+" jam</b>.<br><br>";
     html+=donors.map((dn,i)=>{
       let maxD=aiMaxDonatable(dn.p);
-      let needK=aiBanksNeededFrom(rec.p, dn.p);
+      let needK=aiBanksNeededFrom(rec.p, dn.p, targetH);
       let full=needK!==null&&needK<=maxD;
       let k=full?needK:maxD;
-      return "<b>Opsi "+(i+1)+":</b> "+aiPairHtml(rec, dn, k, full);
+      return "<b>Opsi "+(i+1)+":</b> "+aiPairHtml(rec, dn, k, full, targetH);
     }).join("<br><br>");
     aiAddBot(html);
     return;
   }
   let donors=withPower.filter(x=>aiMaxDonatable(x.p)>=1);
-  let recipients=withPower.filter(x=>x.p.backupMin<240).sort((a,b)=>((aiBackupScore(b.d)||0)+aiClassWeight(b.d.cls))-((aiBackupScore(a.d)||0)+aiClassWeight(a.d.cls)));
+  let recipients=withPower.filter(x=>x.p.backupMin<targetMin).sort((a,b)=>((aiBackupScore(b.d)||0)+aiClassWeight(b.d.cls))-((aiBackupScore(a.d)||0)+aiClassWeight(a.d.cls)));
   let used=new Set();
   let pairs=[];
   let unmatched=[];
@@ -2184,7 +2187,7 @@ function aiDonor(recipientId){
       if(used.has(dn.d.id)||dn.d.id===rec.d.id) return;
       if(dn.p.ah!==rec.p.ah) return;
       let maxD=aiMaxDonatable(dn.p);
-      let needK=aiBanksNeededFrom(rec.p, dn.p);
+      let needK=aiBanksNeededFrom(rec.p, dn.p, targetH);
       let full=needK!==null&&needK<=maxD;
       let k=full?needK:maxD;
       if(!best){ best=dn; bestK=k; bestFull=full; return; }
@@ -2200,8 +2203,8 @@ function aiDonor(recipientId){
     aiAddBot("<b>Belum ketemu pasangan donor yang aman.</b><br>Site teraudit dengan data power lengkap: <b>"+withPower.length+"</b> • Punya bank lebih (donor): <b>"+donors.length+"</b> • Butuh bank (penerima): <b>"+recipients.length+"</b>.<br>Kemungkinan penyebab: tidak ada donor yang Ah-nya sama dengan penerima, atau tidak ada site yang surplus. Kalau data detail belum termuat (dashboard masih SNAPSHOT), klik <b>Refresh Live</b> di HOME lalu tanya lagi.");
     return;
   }
-  let html="<b>"+pairs.length+" Pasangan Donor Baterai</b> — target backup <b>4 jam</b> untuk kedua sisi (sama seperti default POWER CALC). Aturan: donor cuma kasih bank kalau backup-nya sendiri tetap ≥ 4 jam • Ah harus sama • 1 donor untuk 1 penerima • SOH baterai donor dipakai buat hitung backup penerima. Dihitung dari data detail power tiap site (Bank, Ah, SOH, Load, LVD) — sama seperti yang dipakai POWER CALC.<br><br>";
-  html+=pairs.map(pr=>aiPairHtml(pr.rec, pr.don, pr.k, pr.full)).join("<br><br>");
+  let html="<b>"+pairs.length+" Pasangan Donor Baterai</b> — target backup <b>"+tgtLbl+" jam</b> untuk kedua sisi (sama seperti default POWER CALC). Aturan: donor cuma kasih bank kalau backup-nya sendiri tetap ≥ 4 jam • Ah harus sama • 1 donor untuk 1 penerima • SOH baterai donor dipakai buat hitung backup penerima. Dihitung dari data detail power tiap site (Bank, Ah, SOH, Load, LVD) — sama seperti yang dipakai POWER CALC.<br><br>";
+  html+=pairs.map(pr=>aiPairHtml(pr.rec, pr.don, pr.k, pr.full, targetH)).join("<br><br>");
   if(unmatched.length) html+="<br><br>Belum ketemu donor: "+unmatched.slice(0,3).map(u=>u.d.id+" (Ah "+pcFmt(u.p.ah,0)+")").join(", ")+".";
   aiAddBot(html);
 }
@@ -2213,7 +2216,7 @@ function aiToPower(id){
 }
 function aiReply(q){
   let ql=String(q||"").toLowerCase();
-  if(ql.indexOf("donor")>-1||ql.indexOf("pindah baterai")>-1||ql.indexOf("surplus")>-1||ql.indexOf("baterai nganggur")>-1||ql.indexOf("pinjam baterai")>-1){ let mm=String(q||"").toUpperCase().match(/([A-Z]{2,5}\d{2,5})/); aiDonor(mm?mm[1]:null); return; }
+  if(ql.indexOf("donor")>-1||ql.indexOf("pindah baterai")>-1||ql.indexOf("surplus")>-1||ql.indexOf("baterai nganggur")>-1||ql.indexOf("pinjam baterai")>-1){ let mm=String(q||"").toUpperCase().match(/([A-Z]{2,5}\d{2,5})/); let tm=ql.match(/(?:target|tujuan)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(jam|j|h)?/); let th=tm?parseFloat(tm[1].replace(",",".")):4; if(!(th>0)) th=4; th=Math.max(1,Math.min(12,th)); aiDonor(mm?mm[1]:null, th); return; }
   let m=String(q||"").toUpperCase().match(/([A-Z]{2,5}\d{2,5})/);
   if(m){ let d=enriched().find(x=>x.id.toUpperCase()===m[1]); if(d){ aiSiteCard(d); return; } }
   if(ql.indexOf("kritis")>-1||ql.indexOf("prioritas")>-1||ql.indexOf("urgent")>-1||ql.indexOf("parah")>-1||ql.indexOf("darurat")>-1||ql.indexOf("bahaya")>-1){ aiKritis(); return; }
