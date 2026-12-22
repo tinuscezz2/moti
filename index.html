@@ -626,7 +626,7 @@ html[data-view-mode="phone"] .float-btn .xmas-ico svg{width:19px;height:19px}
 @media (prefers-reduced-motion:reduce){.xmas-tree,.xmas-star,.xmas-light,.xmas-snow{animation:none!important}}
 </style>
 <style id="poiNaruPageStyle">
-.poi-hero{position:relative;overflow:hidden;border-radius:12px;padding:18px 18px 15px;color:#fff;background:linear-gradient(90deg,#5B0B12 0%,#7F1D1D 24%,#14532D 58%,#052E22 100%);display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:14px;box-shadow:0 8px 22px rgba(20,83,45,.22)}
+.poi-hero{position:relative;overflow:hidden;border-radius:12px;padding:18px 18px 15px;color:#fff;background:linear-gradient(90deg,#5B0B12 0%,#7F1D1D 24%,#14532D 58%,#052E22 100%);display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:10px;box-shadow:0 8px 22px rgba(20,83,45,.22)}
 .poi-hero:before{content:"";position:absolute;left:0;right:0;top:4px;height:15px;background-image:radial-gradient(circle,#FFD166 0 3px,transparent 4px),radial-gradient(circle,#FF5C8A 0 3px,transparent 4px),radial-gradient(circle,#4CC9F0 0 3px,transparent 4px),radial-gradient(circle,#80ED99 0 3px,transparent 4px);background-size:56px 15px,74px 15px,92px 15px,110px 15px;background-position:4px 0,22px 3px,40px 1px,58px 4px;background-repeat:repeat-x;animation:poiLights 1.7s ease-in-out infinite alternate}
 @keyframes poiLights{from{opacity:.55;filter:brightness(.9)}to{opacity:1;filter:brightness(1.25)}}
 .poi-snow{position:absolute;top:-12px;color:rgba(255,255,255,.72);font-size:15px;pointer-events:none;animation:poiSnowFall linear infinite}
@@ -635,15 +635,25 @@ html[data-view-mode="phone"] .float-btn .xmas-ico svg{width:19px;height:19px}
 .poi-hero h2{position:relative;z-index:1;margin:0;color:#fff;font-size:22px;line-height:1.2;letter-spacing:.1px}
 .poi-live{position:relative;z-index:1;margin-top:5px;font-size:12px;opacity:.92}
 .poi-search{position:relative;z-index:1;width:300px;max-width:42vw;border:0;border-radius:999px;padding:10px 15px;font-size:13px;outline:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.poi-summary{display:flex;gap:10px;align-items:stretch;margin-bottom:12px;flex-wrap:wrap}
+.poi-sum{flex:1;min-width:150px;background:#fff;border:1px solid #E5E7EB;border-left:5px solid #334155;border-radius:10px;padding:7px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 2px 10px rgba(15,23,42,.06)}
+.poi-sum span{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#475569}
+.poi-sum b{font-size:22px;line-height:1;color:#111827}
+.poi-sum.up{border-left-color:#16A34A}.poi-sum.up b{color:#15803D}
+.poi-sum.down{border-left-color:#DC2626}.poi-sum.down b{color:#B91C1C}
+.poi-sync{display:flex;align-items:center;gap:8px;font-size:11px;color:#64748B}
+.poi-sync button{border:1px solid #14532D;background:#14532D;color:#fff;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.poi-sync button:disabled{opacity:.55;cursor:wait}
+html[data-theme="dark"] .poi-sum{background:#1A1E27;border-color:#2A3040}html[data-theme="dark"] .poi-sum b{color:#F1F3F6}html[data-theme="dark"] .poi-sum.up b{color:#4ADE80}html[data-theme="dark"] .poi-sum.down b{color:#F87171}
 .poi-grid{display:grid;grid-template-columns:minmax(360px,.82fr) minmax(560px,1.18fr);gap:14px;align-items:stretch}
 .poi-panel{background:#fff;border:1px solid #E5E7EB;border-radius:12px;padding:12px;box-shadow:0 2px 10px rgba(15,23,42,.06);min-width:0}
 .poi-panel-head,.poi-list-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:9px;color:#111827}
 .poi-panel-head b,.poi-list-head b{font-size:14px}.poi-list-head{flex-direction:column;gap:1px}.poi-list-head span{font-size:11.5px;color:#475569}
 .poi-legend{display:flex;gap:10px;font-size:11px;color:#475569}.poi-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;border:1.5px solid #fff;box-shadow:0 0 0 1px #CBD5E1}
-#poiNaruMap{height:690px;border-radius:10px;border:1px solid #E5E7EB;overflow:hidden;background:#DCE9EF;z-index:1}
+#poiNaruMap{height:644px;border-radius:10px;border:1px solid #E5E7EB;overflow:hidden;background:#DCE9EF;z-index:1}
 .poi-note{font-size:11px;color:#64748B;margin-top:7px;min-height:14px}
 
-.poi-table-wrap{height:690px;overflow-x:auto;overflow-y:hidden;border-top:1px solid #E5E7EB;--poi-font:12px;--poi-pad:5px}
+.poi-table-wrap{height:644px;overflow-x:auto;overflow-y:hidden;border-top:1px solid #E5E7EB;--poi-font:12px;--poi-pad:5px}
 .poi-table{width:100%;border-collapse:collapse;min-width:690px;font-size:var(--poi-font);line-height:1.15;color:#111827}
 .poi-table th{position:sticky;top:0;z-index:2;background:#fff;text-align:left;font-size:calc(var(--poi-font) - 1px);line-height:1.15;letter-spacing:.2px;text-transform:uppercase;color:#111827;padding:calc(var(--poi-pad) + 1px) 6px;border-bottom:1px solid #E5E7EB;white-space:nowrap}
 .poi-table td{padding:var(--poi-pad) 6px;border-bottom:1px solid #EEF2F7;vertical-align:middle}
@@ -706,6 +716,12 @@ html[data-view-mode="phone"] .poi-hero{flex-direction:column;align-items:stretch
  <div class="poi-hero"><span class="poi-snow a">❄</span><span class="poi-snow b">❄</span><span class="poi-snow c">❄</span><span class="poi-snow d">❄</span>
   <div><h2>🎄 Live Monitoring POI NARU NOP TERNATE 🎅</h2><div class="poi-live" id="poiNaruLive">Live • memuat waktu WIT…</div></div>
   <input class="poi-search" id="poiNaruSearch" placeholder="Cari POI..." oninput="renderPoiNaru()">
+ </div>
+ <div class="poi-summary">
+  <div class="poi-sum"><span>Total Site POI</span><b id="poiSumTotal">-</b></div>
+  <div class="poi-sum up"><span>● Total UP</span><b id="poiSumUp">-</b></div>
+  <div class="poi-sum down"><span>● Total DOWN</span><b id="poiSumDown">-</b></div>
+  <div class="poi-sync"><span id="poiSyncInfo">Belum sync</span><button type="button" id="poiSyncBtn" onclick="loadPoiNaru(true)">⟳ Sync Sekarang</button></div>
  </div>
  <div class="poi-grid">
   <section class="poi-panel"><div class="poi-panel-head"><b>Peta POI</b><span class="poi-legend"><span><i style="background:#16A34A"></i>UP</span><span><i style="background:#DC2626"></i>DOWN</span></span></div><div id="poiNaruMap"></div><div class="poi-note" id="poiNaruMapNote">Memuat peta…</div></section>
@@ -1825,10 +1841,33 @@ function poiFitList(){
   });
 }
 
+
+function poiSyncTimeText(ts){
+  if(!ts) return "";
+  try{ return new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jayapura",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date(ts)).replace(/:/g,"."); }
+  catch(e){ return new Date(ts).toLocaleTimeString("id-ID"); }
+}
+function poiUpdateSummary(){
+  let total=POI_NARU_ROWS.length;
+  let up=POI_NARU_ROWS.filter(d=>d.status==="UP").length;
+  let down=POI_NARU_ROWS.filter(d=>d.status==="DOWN").length;
+  let set=(id,v)=>{ let el=document.getElementById(id); if(el) el.textContent=v; };
+  set("poiSumTotal",total); set("poiSumUp",up); set("poiSumDown",down);
+  let info=document.getElementById("poiSyncInfo"), btn=document.getElementById("poiSyncBtn");
+  if(btn){ btn.disabled=!!POI_NARU_LOADING; btn.textContent=POI_NARU_LOADING?"Sync…":"⟳ Sync Sekarang"; }
+  if(info){
+    if(POI_NARU_LOADING) info.textContent="Sync data tab POI…";
+    else if(POI_NARU_ERROR&&total) info.textContent="⚠ Gagal sync, data terakhir "+poiSyncTimeText(POI_NARU_LOADED_AT)+" WIT";
+    else if(POI_NARU_LOADED_AT) info.textContent="Terakhir sync "+poiSyncTimeText(POI_NARU_LOADED_AT)+" WIT • auto 30 dtk";
+    else info.textContent="Belum sync";
+  }
+}
+
 function renderPoiNaru(){
   let body=document.getElementById("poiNaruBody"), cnt=document.getElementById("poiNaruCount");
   if(!body) return;
   let list=poiFilteredRows();
+  poiUpdateSummary();
   if(cnt) cnt.textContent=POI_NARU_ROWS.length?(list.length===POI_NARU_ROWS.length?"("+list.length+" POI)":"("+list.length+" dari "+POI_NARU_ROWS.length+" POI)"):"(0 POI)";
   if(POI_NARU_LOADING&&!POI_NARU_ROWS.length){ body.innerHTML='<tr><td colspan="7" class="poi-empty">Memuat data tab POI…</td></tr>'; return; }
   if(POI_NARU_ERROR&&!POI_NARU_ROWS.length){ body.innerHTML='<tr><td colspan="7" class="poi-empty">'+poiEsc(POI_NARU_ERROR)+'</td></tr>'; return; }
@@ -1881,10 +1920,13 @@ function poiFocus(idx){
 
 async function loadPoiNaru(force){
   if(POI_NARU_LOADING) return;
-  if(!force&&POI_NARU_ROWS.length&&Date.now()-POI_NARU_LOADED_AT<60000){ renderPoiNaru(); return; }
+  if(!force&&POI_NARU_ROWS.length&&Date.now()-POI_NARU_LOADED_AT<10000){ renderPoiNaru(); return; }
   POI_NARU_LOADING=true; POI_NARU_ERROR=""; renderPoiNaru();
   try{
-    let txt=await fetchCSV(gviz("POI"));
+    let poiUrl=gviz("POI")+"&_="+Date.now();
+    let poiResp=await fetch(poiUrl,{cache:"no-store"});
+    if(!poiResp.ok) throw new Error("HTTP "+poiResp.status+" saat ambil tab POI");
+    let txt=await poiResp.text();
     let x=String(txt||"").trim();
     if(!x||x.startsWith("<")) throw new Error("Tab POI belum terbaca. Pastikan nama tab persis POI dan sheet sudah Share Anyone with link.");
     let rows=parseCSV(txt);
@@ -1898,8 +1940,9 @@ async function loadPoiNaru(force){
 function openPoiNaru(){
   poiTickClock();
   if(!window._poiClockTimer) window._poiClockTimer=setInterval(poiTickClock,1000);
-  if(!window._poiRefreshTimer) window._poiRefreshTimer=setInterval(()=>{ let v=document.getElementById("viewPoiNaru"); if(v&&v.style.display!=="none") loadPoiNaru(true); },60000);
-  loadPoiNaru(false);
+  if(!window._poiRefreshTimer) window._poiRefreshTimer=setInterval(()=>{ let v=document.getElementById("viewPoiNaru"); if(v&&v.style.display!=="none"&&!document.hidden) loadPoiNaru(true); },30000);
+  if(!window._poiVisListener){ window._poiVisListener=true; document.addEventListener("visibilitychange",function(){ let v=document.getElementById("viewPoiNaru"); if(!document.hidden&&v&&v.style.display!=="none") loadPoiNaru(true); }); }
+  loadPoiNaru(true);
   setTimeout(()=>{ try{ if(window._poiNaruMap) window._poiNaruMap.invalidateSize(); }catch(e){} },180);
 }
 
