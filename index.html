@@ -643,13 +643,13 @@ html[data-view-mode="phone"] .float-btn .xmas-ico svg{width:19px;height:19px}
 #poiNaruMap{height:690px;border-radius:10px;border:1px solid #E5E7EB;overflow:hidden;background:#DCE9EF;z-index:1}
 .poi-note{font-size:11px;color:#64748B;margin-top:7px;min-height:14px}
 
-.poi-table-wrap{height:690px;overflow:auto;border-top:1px solid #E5E7EB}
-.poi-table{width:100%;border-collapse:collapse;min-width:690px;font-size:12px;color:#111827}
-.poi-table th{position:sticky;top:0;z-index:2;background:#fff;text-align:left;font-size:11px;letter-spacing:.2px;text-transform:uppercase;color:#111827;padding:8px 7px;border-bottom:1px solid #E5E7EB;white-space:nowrap}
-.poi-table td{padding:7px;border-bottom:1px solid #EEF2F7;vertical-align:top}
+.poi-table-wrap{height:690px;overflow-x:auto;overflow-y:hidden;border-top:1px solid #E5E7EB;--poi-font:12px;--poi-pad:5px}
+.poi-table{width:100%;border-collapse:collapse;min-width:690px;font-size:var(--poi-font);line-height:1.15;color:#111827}
+.poi-table th{position:sticky;top:0;z-index:2;background:#fff;text-align:left;font-size:calc(var(--poi-font) - 1px);line-height:1.15;letter-spacing:.2px;text-transform:uppercase;color:#111827;padding:calc(var(--poi-pad) + 1px) 6px;border-bottom:1px solid #E5E7EB;white-space:nowrap}
+.poi-table td{padding:var(--poi-pad) 6px;border-bottom:1px solid #EEF2F7;vertical-align:middle}
 .poi-table tbody tr{cursor:pointer}.poi-table tbody tr:hover{background:#F0FDF4}.poi-table tbody tr.poi-active{background:#DCFCE7}
-.poi-id{font-weight:700;color:#0F3D2E;white-space:nowrap}.poi-name{font-weight:600}.poi-backup{white-space:nowrap;text-align:right}
-.poi-status{display:inline-block;min-width:34px;text-align:center;border-radius:999px;padding:2px 7px;font-size:10.5px;font-weight:800}
+.poi-id{font-weight:700;color:#0F3D2E;white-space:nowrap}.poi-name{font-weight:600;white-space:nowrap}.poi-backup{white-space:nowrap;text-align:right}
+.poi-status{display:inline-block;min-width:34px;text-align:center;border-radius:999px;padding:1px 7px;font-size:calc(var(--poi-font) - 1.5px);line-height:1.15;font-weight:800}
 .poi-up{background:#DCFCE7;color:#15803D}.poi-down{background:#FEE2E2;color:#B91C1C}.poi-unknown{background:#E5E7EB;color:#475569}
 .poi-empty{text-align:center!important;padding:28px 12px!important;color:#64748B}
 html[data-theme="dark"] .poi-panel{background:#1A1E27;border-color:#2A3040}html[data-theme="dark"] .poi-panel-head,html[data-theme="dark"] .poi-list-head,html[data-theme="dark"] .poi-table{color:#F1F3F6}html[data-theme="dark"] .poi-table th{background:#1A1E27;color:#F1F3F6;border-color:#2A3040}html[data-theme="dark"] .poi-table td{border-color:#2A3040}html[data-theme="dark"] .poi-table tbody tr:hover{background:#123524}html[data-theme="dark"] .poi-id{color:#86EFAC}
@@ -1799,6 +1799,32 @@ function poiFilteredRows(){
   return POI_NARU_ROWS.filter(d=>[d.id,d.name,d.cls,d.status,d.alarm,d.remark,d.backup,d.kab].join(" ").toLowerCase().includes(q));
 }
 function poiStatusClass(s){ return s==="UP"?"poi-up":s==="DOWN"?"poi-down":"poi-unknown"; }
+
+function poiFitList(){
+  let wrap=document.querySelector(".poi-table-wrap");
+  let table=wrap?wrap.querySelector(".poi-table"):null;
+  if(!wrap||!table) return;
+  if(!window._poiFitResize){
+    window._poiFitResize=true;
+    window.addEventListener("resize",function(){
+      let v=document.getElementById("viewPoiNaru");
+      if(v&&v.style.display!=="none") poiFitList();
+    });
+  }
+  requestAnimationFrame(function(){
+    if(wrap.clientHeight<100) return;
+    let font=12, pad=5, guard=0;
+    wrap.style.setProperty("--poi-font",font+"px");
+    wrap.style.setProperty("--poi-pad",pad+"px");
+    while(table.scrollHeight>wrap.clientHeight&&font>8&&guard++<40){
+      font-=0.25; pad=Math.max(2,pad-0.25);
+      wrap.style.setProperty("--poi-font",font+"px");
+      wrap.style.setProperty("--poi-pad",pad+"px");
+    }
+    wrap.style.overflowY=table.scrollHeight>wrap.clientHeight?"auto":"hidden";
+  });
+}
+
 function renderPoiNaru(){
   let body=document.getElementById("poiNaruBody"), cnt=document.getElementById("poiNaruCount");
   if(!body) return;
@@ -1808,6 +1834,7 @@ function renderPoiNaru(){
   if(POI_NARU_ERROR&&!POI_NARU_ROWS.length){ body.innerHTML='<tr><td colspan="7" class="poi-empty">'+poiEsc(POI_NARU_ERROR)+'</td></tr>'; return; }
   if(!list.length){ body.innerHTML='<tr><td colspan="7" class="poi-empty">Tidak ada POI untuk pencarian ini.</td></tr>'; }
   else body.innerHTML=list.map(d=>'<tr data-poi-idx="'+d._idx+'" onclick="poiFocus('+d._idx+')"><td class="poi-id">'+poiEsc(d.id)+'</td><td class="poi-name">'+poiEsc(d.name)+'</td><td>'+poiEsc(d.cls)+'</td><td><span class="poi-status '+poiStatusClass(d.status)+'">'+poiEsc(d.status)+'</span></td><td>'+poiEsc(d.alarm)+'</td><td>'+poiEsc(d.remark)+'</td><td class="poi-backup">'+poiEsc(d.backup)+'</td></tr>').join("");
+  poiFitList();
   poiRenderMap(list);
 }
 function poiTickClock(){
